@@ -118,6 +118,22 @@ def filter_kategori(kategori):
 
 # Mengedit informasi menu
 def edit_menu(id_menu, nama, kategori, harga, deskripsi):
+    if not nama.strip():
+        print("Nama produk tidak boleh kosong!")
+        return
+
+    if not deskripsi.strip():
+        print("Deskripsi produk tidak boleh kosong!")
+        return
+
+    if harga <= 0:
+        print("Harga harus lebih dari 0!")
+        return
+
+    if not kategori.strip():
+        print("Kategori tidak boleh kosong!")
+        return
+
     menus = baca_menu()
 
     for menu in menus:
