@@ -151,3 +151,23 @@ def update_stok(id_menu, stok_baru):
             return
 
     print("Produk tidak ditemukan.")
+    
+    
+# Menampilkan detail produk
+def detail_menu(id_menu):
+    menus = baca_menu()
+
+    for menu in menus:
+        if menu["id"] == id_menu:
+            print("\n=== DETAIL PRODUK ===")
+            print(f"ID          : {menu['id']}")
+            print(f"Nama        : {menu['nama']}")
+            print(f"Kategori    : {menu['kategori']}")
+            print(f"Harga       : Rp{menu['harga']}")
+            print(f"Deskripsi   : {menu['deskripsi']}")
+            print(f"Stok        : {menu['stok']}")
+            print(f"Ketersediaan: {'Tersedia' if menu['tersedia'] else 'Habis'}")
+            print("---------------------------")
+            return
+
+    print("Produk tidak ditemukan.")
