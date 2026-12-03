@@ -130,3 +130,24 @@ def hapus_menu(id_menu):
             return
 
     print("Menu tidak ditemukan.")
+    
+
+# Memperbarui stok produk
+def update_stok(id_menu, stok_baru):
+    menus = baca_menu()
+
+    for menu in menus:
+        if menu["id"] == id_menu:
+            if stok_baru < 0:
+                print("Stok tidak boleh negatif!")
+                return
+
+            menu["stok"] = stok_baru
+            menu["tersedia"] = stok_baru > 0
+
+            simpan_menu(menus)
+
+            print("Stok produk berhasil diperbarui!")
+            return
+
+    print("Produk tidak ditemukan.")

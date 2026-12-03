@@ -10,6 +10,7 @@ def menu_utama():
         print("4. Edit Produk")
         print("5. Hapus Produk")
         print("6. Filter Produk Berdasarkan Kategori")
+        print("7. Perbarui Stok Produk")
         print("0. Keluar")
 
         pilihan = input("Pilih perintah: ")
@@ -69,6 +70,12 @@ def menu_utama():
                 )
             else:
                 print("Kategori tidak valid!")
+
+        elif pilihan == "7":
+            id_menu = int(input("Masukkan ID produk: "))
+            stok_baru = int(input("Masukkan jumlah stok baru: "))
+
+            menu_service.update_stok(id_menu, stok_baru)
 
         elif pilihan == "0":
             print("Terima kasih telah menggunakan Pesenin!")
