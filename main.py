@@ -9,6 +9,7 @@ def menu_utama():
         print("3. Cari Produk")
         print("4. Edit Produk")
         print("5. Hapus Produk")
+        print("6. Filter Produk Berdasarkan Kategori")
         print("0. Keluar")
 
         pilihan = input("Pilih perintah: ")
@@ -45,6 +46,29 @@ def menu_utama():
         elif pilihan == "5":
             id_menu = int(input("ID produk yang dihapus: "))
             menu_service.hapus_menu(id_menu)
+
+        elif pilihan == "6":
+            print("\n=== PILIH KATEGORI ===")
+            print("1. Makanan Berat")
+            print("2. Makanan Ringan")
+            print("3. Minuman")
+            print("4. Camilan")
+
+            kategori_pilihan = input("Pilih kategori: ")
+
+            kategori = {
+                "1": "Makanan Berat",
+                "2": "Makanan Ringan",
+                "3": "Minuman",
+                "4": "Camilan"
+            }
+
+            if kategori_pilihan in kategori:
+                menu_service.filter_kategori(
+                    kategori[kategori_pilihan]
+                )
+            else:
+                print("Kategori tidak valid!")
 
         elif pilihan == "0":
             print("Terima kasih telah menggunakan Pesenin!")

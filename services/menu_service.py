@@ -78,6 +78,28 @@ def cari_menu(nama):
         print("Menu tidak ditemukan.")
 
 
+# Menampilkan produk berdasarkan kategori
+def filter_kategori(kategori):
+    menus = baca_menu()
+
+    hasil = [
+        menu for menu in menus
+        if menu["kategori"].lower() == kategori.lower()
+    ]
+
+    if hasil:
+        print(f"\n=== PRODUK KATEGORI {kategori.upper()} ===")
+
+        for menu in hasil:
+            print(f"ID       : {menu['id']}")
+            print(f"Nama     : {menu['nama']}")
+            print(f"Harga    : Rp{menu['harga']}")
+            print(f"Stok     : {menu['stok']}")
+            print("---------------------------")
+    else:
+        print("Produk dalam kategori tersebut tidak ditemukan.")
+
+
 # Mengedit informasi menu
 def edit_menu(id_menu, nama, kategori, harga, deskripsi):
     menus = baca_menu()
