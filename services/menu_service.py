@@ -40,6 +40,22 @@ def tampilkan_menu():
 
 # Menambahkan menu baru
 def tambah_menu(nama, kategori, harga, deskripsi, stok):
+    if not nama.strip():
+        print("Nama produk tidak boleh kosong!")
+        return
+
+    if harga <= 0:
+        print("Harga harus lebih dari 0!")
+        return
+
+    if stok < 0:
+        print("Stok tidak boleh negatif!")
+        return
+
+    if not kategori.strip():
+        print("Kategori tidak boleh kosong!")
+        return
+
     menus = baca_menu()
 
     menu_baru = {
