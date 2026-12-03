@@ -12,6 +12,7 @@ def menu_utama():
         print("6. Filter Produk Berdasarkan Kategori")
         print("7. Perbarui Stok Produk")
         print("8. Lihat Detail Produk")
+        print("9. Atur Ketersediaan Produk")
         print("0. Keluar")
 
         pilihan = input("Pilih perintah: ")
@@ -81,6 +82,21 @@ def menu_utama():
         elif pilihan == "8":
             id_menu = int(input("Masukkan ID produk: "))
             menu_service.detail_menu(id_menu)
+
+        elif pilihan == "9":
+            id_menu = int(input("Masukkan ID produk: "))
+
+            print("1. Tersedia")
+            print("2. Tidak Tersedia")
+
+            pilihan_status = input("Pilih status: ")
+
+            if pilihan_status == "1":
+                menu_service.update_ketersediaan(id_menu, True)
+            elif pilihan_status == "2":
+                menu_service.update_ketersediaan(id_menu, False)
+            else:
+                print("Pilihan status tidak valid.")
 
         elif pilihan == "0":
             print("Terima kasih telah menggunakan Pesenin!")

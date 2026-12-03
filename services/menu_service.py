@@ -34,7 +34,7 @@ def tampilkan_menu():
         print(f"Kategori : {menu['kategori']}")
         print(f"Harga    : Rp{menu['harga']}")
         print(f"Stok     : {menu['stok']}")
-        print(f"Status   : {'Tersedia' if menu['tersedia'] else 'Habis'}")
+        print(f"Status   : {'Tersedia' if menu['tersedia'] else 'Tidak Tersedia'}")
         print("---------------------------")
         
 
@@ -166,8 +166,27 @@ def detail_menu(id_menu):
             print(f"Harga       : Rp{menu['harga']}")
             print(f"Deskripsi   : {menu['deskripsi']}")
             print(f"Stok        : {menu['stok']}")
-            print(f"Ketersediaan: {'Tersedia' if menu['tersedia'] else 'Habis'}")
+            print(f"Ketersediaan: {'Tersedia' if menu['tersedia'] else 'Tidak Tersedia'}")
             print("---------------------------")
+            return
+
+    print("Produk tidak ditemukan.")
+
+
+# Memperbarui status ketersediaan produk
+def update_ketersediaan(id_menu, tersedia):
+    menus = baca_menu()
+
+    for menu in menus:
+        if menu["id"] == id_menu:
+            if tersedia and menu["stok"] <= 0:
+                print("Produk tidak bisa tersedia karena stok habis!")
+                return
+
+            menu["tersedia"] = tersedia
+            simpan_menu(menus)
+
+            print("Status ketersediaan berhasil diperbarui!")
             return
 
     print("Produk tidak ditemukan.")
