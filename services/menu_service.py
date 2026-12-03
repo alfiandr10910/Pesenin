@@ -36,3 +36,75 @@ def tampilkan_menu():
         print(f"Stok     : {menu['stok']}")
         print(f"Status   : {'Tersedia' if menu['tersedia'] else 'Habis'}")
         print("---------------------------")
+        
+
+# Menambahkan menu baru
+def tambah_menu(nama, kategori, harga, deskripsi, stok):
+    menus = baca_menu()
+
+    menu_baru = {
+        "id": max([menu["id"] for menu in menus], default=0) + 1,
+        "nama": nama,
+        "kategori": kategori,
+        "harga": harga,
+        "deskripsi": deskripsi,
+        "stok": stok,
+        "tersedia": stok > 0
+    }
+
+    menus.append(menu_baru)
+    simpan_menu(menus)
+
+    print(f"Menu {nama} berhasil ditambahkan!")
+
+
+# Mencari menu berdasarkan nama
+def cari_menu(nama):
+    menus = baca_menu()
+
+    hasil = [
+        menu for menu in menus
+        if nama.lower() in menu["nama"].lower()
+    ]
+
+    if hasil:
+        print("\n=== HASIL PENCARIAN ===")
+        for menu in hasil:
+            print(f"ID: {menu['id']}")
+            print(f"Nama: {menu['nama']}")
+            print(f"Harga: Rp{menu['harga']}")
+            print("----------------------")
+    else:
+        print("Menu tidak ditemukan.")
+
+
+# Mengedit informasi menu
+def edit_menu(id_menu, nama, kategori, harga, deskripsi):
+    menus = baca_menu()
+
+    for menu in menus:
+        if menu["id"] == id_menu:
+            menu["nama"] = nama
+            menu["kategori"] = kategori
+            menu["harga"] = harga
+            menu["deskripsi"] = deskripsi
+
+            simpan_menu(menus)
+            print("Menu berhasil diperbarui!")
+            return
+
+    print("Menu tidak ditemukan.")
+
+
+# Menghapus menu
+def hapus_menu(id_menu):
+    menus = baca_menu()
+
+    for menu in menus:
+        if menu["id"] == id_menu:
+            menus.remove(menu)
+            simpan_menu(menus)
+            print("Menu berhasil dihapus!")
+            return
+
+    print("Menu tidak ditemukan.")
