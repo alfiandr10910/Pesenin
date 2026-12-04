@@ -1,5 +1,5 @@
 __pycache__/
-venv/
-*.env*
-
-!*.env.example
+*.py[cod]
+.venv/
+.env
+data/users.json
