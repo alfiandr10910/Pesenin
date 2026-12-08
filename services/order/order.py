@@ -215,3 +215,63 @@ def potong_stok_menus(keranjang: list[dict], menus: list[dict]) -> None:
   for item in keranjang:
     menu_by_id[item["id"]]["stock"] -= item["qty"]
   simpan_menus(menus)
+
+def tampilkan_ringkasan_pesanan(
+    nomor_pesanan: str,
+    keranjang: list[dict],
+    total_bayar: int,
+    uang_tunai: int,
+    kembalian: int,
+) -> None:
+  print("\n=== RINGKASAN PESANAN ===")
+  print(f"Nomor Pesanan     : {nomor_pesanan}")
+  print("Metode Pembayaran : Tunai")
+  print("Status Pembayaran : Lunas")
+  print("Daftar Item       :")
+  for item in keranjang:
+    subtotal = item["price"] * item["qty"]
+    print(
+        f"  - {item['name']} x{item['qty']} = {format_rupiah(subtotal)}"
+    )
+  print(f"Total Tagihan     : {format_rupiah(total_bayar)}")
+  print(f"Uang Tunai        : {format_rupiah(uang_tunai)}")
+  print(f"Kembalian         : {format_rupiah(kembalian)}")
+  print("=========================\n")
+
+
+def proses_pembayaran_tunai(
+    state: dict, menus: list[dict], total_bayar: int
+) -> bool:
+  keranjang = state.get("cart", [])
+  print(f"\nTotal tagihan: {format_rupiah(total_bayar)}")
+  print("Metode pembayaran hanya mendukung Tunai.")
+
+  uang_tunai = minta_angka_bulat(
+      "Masukkan nominal uang tunai (atau ketik 'batal'): ", minimal=1
+  )
+  if uang_tunai is None:
+    print("Pembayaran dibatalkan.")
+    return False
+
+  if uang_tunai < total_bayar:
+    selisih = total_bayar - uang_tunai
+    print(
+        f"Pembayaran gagal. Uang tunai kurang sebesar {format_rupiah(selisih)}."
+    )
+    return False
+
+  potong_stok_menus(keranjang, menus)
+  urutan = state.get("order_counter", 0) + 1
+  state["order_counter"] = urutan
+  nomor_pesanan = buat_nomor_pesanan(urutan)
+  kembalian = uang_tunai - total_bayar
+
+  tampilkan_ringkasan_pesanan(
+      nomor_pesanan=nomor_pesanan,
+      keranjang=keranjang,
+      total_bayar=total_bayar,
+      uang_tunai=uang_tunai,
+      kembalian=kembalian,
+  )
+  state["cart"] = []
+  return True
