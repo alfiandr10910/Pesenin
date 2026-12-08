@@ -172,3 +172,14 @@ def minta_angka_bulat(pesan: str, minimal: int = 0) -> int | None:
       print(f"Nilai minimal yang diperbolehkan adalah {minimal}.")
       continue
     return nilai
+
+from datetime import datetime
+
+
+def format_rupiah(nominal: int) -> str:
+  return f"Rp{nominal:,}".replace(",", ".")
+
+
+def buat_nomor_pesanan(urutan: int) -> str:
+  tanggal = datetime.now().strftime("%Y%m%d")
+  return f"ORD-{tanggal}-{urutan:03d}"
