@@ -136,3 +136,39 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+import json
+from pathlib import Path
+
+MENU_PATH = Path(__file__).resolve().parent / "menus.json"
+
+
+def muat_menus() -> list[dict]:
+  if not MENU_PATH.exists():
+    return []
+  with MENU_PATH.open("r", encoding="utf-8") as file:
+    data = json.load(file)
+  return data if isinstance(data, list) else []
+
+
+def simpan_menus(menus: list[dict]) -> None:
+  with MENU_PATH.open("w", encoding="utf-8") as file:
+    json.dump(menus, file, indent=2, ensure_ascii=False)
+
+
+def minta_angka_bulat(pesan: str, minimal: int = 0) -> int | None:
+  while True:
+    mentah = input(pesan).strip()
+    if mentah.lower() == "batal":
+      return None
+    try:
+      nilai = int(mentah)
+    except ValueError:
+      print(
+          "Input tidak valid. Masukkan angka bulat atau ketik 'batal'."
+      )
+      continue
+    if nilai < minimal:
+      print(f"Nilai minimal yang diperbolehkan adalah {minimal}.")
+      continue
+    return nilai
