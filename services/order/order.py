@@ -275,3 +275,20 @@ def proses_pembayaran_tunai(
   )
   state["cart"] = []
   return True
+
+def checkout(state: dict, menus: list[dict]) -> None:
+  keranjang = state.get("cart", [])
+  if not keranjang:
+    print(
+        "Keranjang masih kosong. Silakan tambahkan menu sebelum checkout."
+    )
+    return
+
+  valid, total_bayar, pesan = hitung_total_dan_validasi_stok(
+      keranjang, menus
+  )
+  if not valid:
+    print(f"Checkout gagal: {pesan}")
+    return
+
+  proses_pembayaran_tunai(state, menus, total_bayar)
