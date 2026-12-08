@@ -183,3 +183,35 @@ def format_rupiah(nominal: int) -> str:
 def buat_nomor_pesanan(urutan: int) -> str:
   tanggal = datetime.now().strftime("%Y%m%d")
   return f"ORD-{tanggal}-{urutan:03d}"
+
+def hitung_total_dan_validasi_stok(
+    keranjang: list[dict], menus: list[dict]
+) -> tuple[bool, int, str]:
+  menu_by_id = {item["id"]: item for item in menus}
+  total = 0
+
+  for item in keranjang:
+    menu_item = menu_by_id.get(item["id"])
+    qty = item["qty"]
+    if menu_item is None:
+      return (
+          False,
+          0,
+          f"Menu dengan ID {item['id']} tidak ditemukan.",
+      )
+    if menu_item["stock"] < qty:
+      return (
+          False,
+          0,
+          f"Stok {menu_item['name']} tidak mencukupi (tersedia: {menu_item['stock']}, diminta: {qty}).",
+      )
+    total += menu_item["price"] * qty
+
+  return True, total, "Stok mencukupi."
+
+
+def potong_stok_menus(keranjang: list[dict], menus: list[dict]) -> None:
+  menu_by_id = {item["id"]: item for item in menus}
+  for item in keranjang:
+    menu_by_id[item["id"]]["stock"] -= item["qty"]
+  simpan_menus(menus)
