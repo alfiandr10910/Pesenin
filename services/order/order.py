@@ -13,12 +13,22 @@ STATUS_PESANAN = [
     "Siap Diambil",
 ]
 
+LABEL_RATING = {
+    1: "Sangat Kurang",
+    2: "Kurang",
+    3: "Cukup",
+    4: "Enak",
+    5: "Sangat Enak",
+}
+
 
 def load_menus() -> list[dict]:
   if not os.path.exists(MENUS_FILE):
     return []
   with open(MENUS_FILE, "r", encoding="utf-8") as f:
     menus = json.load(f)
+  if not isinstance(menus, list):
+    return []
   for menu in menus:
     stok = int(menu.get("stok", 0))
     menu["stok"] = stok
@@ -37,11 +47,18 @@ def save_menus(menus: list[dict]) -> None:
 
 def load_orders_state() -> dict:
   if os.path.exists(ORDERS_FILE):
-    with open(ORDERS_FILE, "r", encoding="utf-8") as f:
-      data = json.load(f)
-    data.setdefault("seq", 1)
-    data.setdefault("cart", [])
-    data.setdefault("orders", [])
+    try:
+      with open(ORDERS_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    except (json.JSONDecodeError, OSError):
+      data = {}
+    if not isinstance(data, dict):
+      data = {}
+    data["seq"] = int(data.get("seq", 1) or 1)
+    data["cart"] = data.get("cart") if isinstance(data.get("cart"), list) else []
+    data["orders"] = (
+        data.get("orders") if isinstance(data.get("orders"), list) else []
+    )
     return data
   return {
       "seq": 1,
@@ -80,12 +97,35 @@ def minta_angka_bulat(pesan: str, minimal: int = 0) -> int | None:
     return nilai
 
 
+def punya_pesanan(state: dict) -> bool:
+  if not state.get("orders"):
+    print("Anda belum memesan apapun.")
+    return False
+  return True
+
+
 def kembalikan_stok_menus(items: list[dict], menus: list[dict]) -> None:
   menu_by_id = {int(m["id"]): m for m in menus}
   for item in items:
     menu = menu_by_id.get(int(item["menu_id"]))
     if menu is not None:
       menu["stok"] = int(menu.get("stok", 0)) + int(item["qty"])
+  save_menus(menus)
+
+
+def perbarui_rating_menu(
+    menus: list[dict], menu_id: int, rating_baru: int
+) -> None:
+  for menu in menus:
+    if int(menu["id"]) == int(menu_id):
+      total_lama = float(menu.get("total_rating", 0))
+      jumlah_lama = int(menu.get("jumlah_rating", 0))
+      total_baru = total_lama + rating_baru
+      jumlah_baru = jumlah_lama + 1
+      menu["total_rating"] = total_baru
+      menu["jumlah_rating"] = jumlah_baru
+      menu["rating_rata_rata"] = round(total_baru / jumlah_baru, 1)
+      break
   save_menus(menus)
 
 
@@ -97,9 +137,15 @@ def show_menus(menus: list[dict]) -> None:
   for m in menus:
     tersedia = m.get("tersedia", True) and int(m.get("stok", 0)) > 0
     status = f"Tersedia (Stok: {int(m['stok'])})" if tersedia else "Habis"
+    rata_rating = m.get("rating_rata_rata")
+    rating_teks = (
+        f" | Rating: {rata_rating}/5 ({int(m.get('jumlah_rating', 0))} ulasan)"
+        if rata_rating is not None
+        else ""
+    )
     print(
         f"[{m['id']}] {m['nama']} ({m['kategori']}) -"
-        f" {format_rupiah(int(m['harga']))} | {status}\n"
+        f" {format_rupiah(int(m['harga']))} | {status}{rating_teks}\n"
         f"     Deskripsi: {m.get('deskripsi', '-')}"
     )
 
@@ -268,6 +314,7 @@ def checkout(state: dict, menus: list[dict]) -> None:
       "items": keranjang,
       "total_bayar": total_bayar,
       "stok_dikembalikan": False,
+      "ulasan_kantin": None,
       "waktu": datetime.now().isoformat(timespec="seconds"),
   })
   state["seq"] = urutan + 1
@@ -279,26 +326,40 @@ def show_orders(state: dict) -> None:
   orders = state.get("orders", [])
   print("\n=== DAFTAR PESANAN SAYA ===")
   if not orders:
-    print("Belum ada pesanan yang dibuat.")
+    print("Anda belum memesan apapun.")
     return
   for idx, o in enumerate(orders, start=1):
+    kode = o.get("nomor_pesanan", "-")
+    status = o.get("status", "Pesanan Berhasil Dibuat")
+    total_bayar = int(o.get("total_bayar", 0))
     print(
-        f"{idx}. Kode: {o['nomor_pesanan']} | Status: {o['status']} |"
-        f" Total: {format_rupiah(int(o['total_bayar']))}"
+        f"{idx}. Kode: {kode} | Status: {status} |"
+        f" Total: {format_rupiah(total_bayar)}"
     )
     for item in o.get("items", []):
-      subtotal = int(item["harga"]) * int(item["qty"])
-      print(
-          f"    - {int(item['qty'])}x {item['nama']} ="
-          f" {format_rupiah(subtotal)}"
+      harga = int(item.get("harga", 0))
+      qty = int(item.get("qty", 0))
+      nama = item.get("nama", "Menu")
+      subtotal = harga * qty
+      rating_val = item.get("rating")
+      rating_str = (
+          f" | Rating: {rating_val}/5 ({item.get('label_rating', '')})"
+          if rating_val is not None
+          else " | Rating: Belum dinilai"
       )
+      print(
+          f"    - {qty}x {nama} ="
+          f" {format_rupiah(subtotal)}{rating_str}"
+      )
+    ulasan_kantin = o.get("ulasan_kantin")
+    if ulasan_kantin:
+      print(f'    Ulasan Kantin (terpisah): "{ulasan_kantin}"')
 
 
 def simulasi_status_pesanan(state: dict, menus: list[dict]) -> None:
-  orders = state.get("orders", [])
-  if not orders:
-    print("Belum ada pesanan untuk disimulasikan statusnya.")
+  if not punya_pesanan(state):
     return
+  orders = state.get("orders", [])
 
   show_orders(state)
   pilihan_idx = minta_angka_bulat(
@@ -344,6 +405,108 @@ def simulasi_status_pesanan(state: dict, menus: list[dict]) -> None:
   )
 
 
+def beri_rating_per_makanan(state: dict, menus: list[dict]) -> None:
+  if not punya_pesanan(state):
+    return
+  orders = state.get("orders", [])
+
+  show_orders(state)
+  pilihan_idx = minta_angka_bulat(
+      "Pilih nomor urut pesanan (atau ketik 'batal'): ", minimal=1
+  )
+  if pilihan_idx is None:
+    print("Pemberian rating dibatalkan.")
+    return
+  if pilihan_idx > len(orders):
+    print("Nomor urut pesanan tidak ditemukan.")
+    return
+
+  order = orders[pilihan_idx - 1]
+  if order.get("status") not in ("Siap Diambil", "Selesai"):
+    print(
+        "Rating per makanan hanya bisa diberikan setelah status 'Siap"
+        " Diambil'."
+    )
+    return
+
+  items = order.get("items", [])
+  if not items:
+    print("Daftar makanan pada pesanan ini kosong.")
+    return
+
+  print(f"\n=== BERI RATING PER MAKANAN ({order['nomor_pesanan']}) ===")
+  print(
+      "Panduan rating: 1 = Sangat Kurang, 2 = Kurang, 3 = Cukup, 4 = Enak, 5"
+      " = Sangat Enak"
+  )
+  for item in items:
+    subtotal = int(item["harga"]) * int(item["qty"])
+    print(
+        f"\nMenu: {item['nama']} ({int(item['qty'])}x porsi -"
+        f" {format_rupiah(subtotal)})"
+    )
+    nilai = minta_angka_bulat(
+        "Masukkan rating (1-5, atau ketik 'batal'): ", minimal=1
+    )
+    if nilai is None:
+      print("Pemberian rating dibatalkan.")
+      return
+    if nilai > 5:
+      print("Rating maksimal adalah 5. Nilai diatur menjadi 5.")
+      nilai = 5
+
+    item["rating"] = nilai
+    item["label_rating"] = LABEL_RATING[nilai]
+    perbarui_rating_menu(menus, int(item["menu_id"]), nilai)
+    print(f"Tercatat: {nilai}/5 - {LABEL_RATING[nilai]}")
+
+  order["status"] = "Selesai"
+  save_orders_state(state)
+  print("\nSemua rating per makanan berhasil disimpan.")
+
+
+def tulis_ulasan_kantin(state: dict) -> None:
+  if not punya_pesanan(state):
+    return
+  orders = state.get("orders", [])
+
+  show_orders(state)
+  pilihan_idx = minta_angka_bulat(
+      "Pilih nomor urut pesanan (atau ketik 'batal'): ", minimal=1
+  )
+  if pilihan_idx is None:
+    print("Penulisan ulasan kantin dibatalkan.")
+    return
+  if pilihan_idx > len(orders):
+    print("Nomor urut pesanan tidak ditemukan.")
+    return
+
+  order = orders[pilihan_idx - 1]
+  if order.get("status") not in ("Siap Diambil", "Selesai"):
+    print(
+        "Ulasan kantin hanya dapat diberikan setelah status 'Siap"
+        " Diambil' atau 'Selesai'."
+    )
+    return
+
+  print(
+      "\n=== ULASAN KANTIN (TERPISAH DARI RATING MAKANAN) ==="
+      "\nTulis kesan tentang pelayanan kasir, kebersihan kantin, atau"
+      " kecepatan penyajian."
+  )
+  ulasan = input(
+      "Masukkan ulasan kantin (opsional, tekan Enter untuk melewati): "
+  ).strip()
+  if not ulasan:
+    print("Ulasan kantin dikosongkan/dilewati.")
+    return
+
+  order["ulasan_kantin"] = ulasan
+  order["waktu_ulasan"] = datetime.now().isoformat(timespec="seconds")
+  save_orders_state(state)
+  print("Ulasan kantin berhasil disimpan secara terpisah.")
+
+
 def main() -> None:
   menus = load_menus()
   state = load_orders_state()
@@ -356,6 +519,8 @@ def main() -> None:
     print("4. Checkout (Ambil & Bayar Tunai di Kantin)")
     print("5. Lihat Daftar Pesanan")
     print("6. Simulasi Status Pesanan")
+    print("7. Beri Rating Per Makanan")
+    print("8. Tulis Ulasan Kantin (Terpisah)")
     print("0. Keluar")
     pilih = input("Pilih menu: ").strip()
 
@@ -371,6 +536,10 @@ def main() -> None:
       show_orders(state)
     elif pilih == "6":
       simulasi_status_pesanan(state, menus)
+    elif pilih == "7":
+      beri_rating_per_makanan(state, menus)
+    elif pilih == "8":
+      tulis_ulasan_kantin(state)
     elif pilih == "0":
       print("Program dihentikan.")
       break
