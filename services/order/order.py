@@ -1,0 +1,138 @@
+import json
+import os
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MENUS_FILE = os.path.join(BASE_DIR, "menus.json")
+ORDERS_FILE = os.path.join(BASE_DIR, "orders_data.json")
+
+
+def load_menus():
+    if not os.path.exists(MENUS_FILE):
+        return []
+    with open(MENUS_FILE, "r", encoding="utf-8") as f:
+        menus = json.load(f)
+    for menu in menus:
+        menu["tersedia"] = bool(menu.get("tersedia", True)) and int(menu.get("stok", 0)) > 0
+    return menus
+
+
+def load_orders_state():
+    if os.path.exists(ORDERS_FILE):
+        with open(ORDERS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "seq": 1,
+        "cart": [],
+        "orders": [],
+    }
+
+
+def save_orders_state(state):
+    with open(ORDERS_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2, ensure_ascii=False)
+
+
+def show_menus(menus):
+    print("\n=== DAFTAR MENU KANTIN ===")
+    if not menus:
+        print("Data menu tidak tersedia.")
+        return
+    for m in menus:
+        status = f"Tersedia (Stok: {m['stok']})" if m["tersedia"] and int(m["stok"]) > 0 else "Habis"
+        print(
+            f"[{m['id']}] {m['nama']} ({m['kategori']}) - Rp{int(m['harga']):,} | {status}\n"
+            f"     Deskripsi: {m['deskripsi']}"
+        )
+
+
+def show_cart(state):
+    print("\n=== KERANJANG BELANJA ===")
+    if not state["cart"]:
+        print("Keranjang belanja masih kosong.")
+        return
+    total = 0
+    for item in state["cart"]:
+        subtotal = int(item["harga"]) * int(item["qty"])
+        total += subtotal
+        print(f"- [{item['menu_id']}] {item['nama']} x{item['qty']} = Rp{subtotal:,}")
+    print(f"Perkiraan Total: Rp{total:,}")
+
+
+def add_to_cart(state, menus):
+    show_menus(menus)
+    if not menus:
+        return
+
+    try:
+        menu_id = int(input("Masukkan ID Menu: ").strip())
+    except ValueError:
+        print("ID menu harus berupa bilangan bulat.")
+        return
+
+    menu = next((m for m in menus if int(m["id"]) == menu_id), None)
+    if not menu:
+        print("ID menu tidak ditemukan.")
+        return
+
+    if not menu["tersedia"] or int(menu["stok"]) <= 0:
+        print("Menu sedang tidak tersedia atau stok habis.")
+        return
+
+    try:
+        qty = int(input("Masukkan jumlah porsi: ").strip())
+    except ValueError:
+        print("Jumlah porsi harus berupa bilangan bulat.")
+        return
+
+    if qty <= 0 or qty > int(menu["stok"]):
+        print(f"Jumlah porsi tidak valid (stok tersedia: {menu['stok']}).")
+        return
+
+    for item in state["cart"]:
+        if int(item["menu_id"]) == int(menu["id"]):
+            if int(item["qty"]) + qty > int(menu["stok"]):
+                print("Total jumlah porsi di keranjang melebihi stok yang tersedia.")
+                return
+            item["qty"] = int(item["qty"]) + qty
+            save_orders_state(state)
+            print("Jumlah porsi di keranjang berhasil diperbarui.")
+            return
+
+    state["cart"].append({
+        "menu_id": int(menu["id"]),
+        "nama": menu["nama"],
+        "kategori": menu["kategori"],
+        "harga": int(menu["harga"]),
+        "qty": qty,
+    })
+    save_orders_state(state)
+    print("Item berhasil ditambahkan ke keranjang.")
+
+
+def main():
+    menus = load_menus()
+    state = load_orders_state()
+
+    while True:
+        print("\n=== LAYANAN PESANAN PESENIN (CLI) ===")
+        print("1. Lihat Menu")
+        print("2. Tambah ke Keranjang")
+        print("3. Lihat Keranjang")
+        print("0. Keluar")
+        pilih = input("Pilih menu: ").strip()
+
+        if pilih == "1":
+            show_menus(menus)
+        elif pilih == "2":
+            add_to_cart(state, menus)
+        elif pilih == "3":
+            show_cart(state)
+        elif pilih == "0":
+            print("Program dihentikan.")
+            break
+        else:
+            print("Pilihan tidak dikenali.")
+
+
+if __name__ == "__main__":
+    main()
