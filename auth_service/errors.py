@@ -5,13 +5,6 @@ class AuthError(Exception):
         self.message = message
 
 
-class ValidationError(AuthError):
-    code = "VALIDATION_ERROR" 
-    def __init__(self, errors: dict):
-        super().__init__("Data tidak valid")
-        self.errors = errors
-
-
 class DuplicateError(AuthError):
     code = "DUPLICATE"
 

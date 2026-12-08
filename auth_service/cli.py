@@ -1,59 +1,45 @@
 import getpass
 
-from .errors import AuthError, ValidationError
+from .errors import AuthError
 from .models import Role
-from .repository import UserRepository
+from .repository import CredentialRepository
 from .service import AuthService
 from .token_service import TokenService
 
-FORM_MAHASISWA = [
-    ("nim", "NIM"), ("nama_lengkap", "Nama lengkap"), ("nomor_telepon", "Nomor telepon"),
-    ("email", "Email"), ("password", "Password"),
-]
-FORM_TENANT = [
-    ("nama_toko", "Nama toko/kantin"), ("nama_pemilik", "Nama pemilik"),
-    ("nomor_kontak", "Nomor kontak"), ("deskripsi_toko", "Deskripsi toko"),
-    ("email", "Email"), ("password", "Password"),
-]
+PILIHAN_ROLE = {
+    "1": Role.MAHASISWA.value,
+    "2": Role.TENANT.value,
+}
 
 
-def isi_form(fields: list[tuple[str, str]]) -> dict:
-    data = {}
-    for key, label in fields:
-        if key == "password":
-            data[key] = getpass.getpass(f"{label}: ")
-        else:
-            data[key] = input(f"{label}: ")
-    return data
-
-
-def jalankan_registrasi(judul: str, fields, fungsi_daftar) -> None:
-    print(f"\n=== {judul} ===")
-    while True:
-        try:
-            user = fungsi_daftar(isi_form(fields))
-            print(f"Registrasi berhasil! Akun {user['email']} sudah dibuat.")
-            return
-        except ValidationError as e:
-            print("\nData belum valid:")
-            for pesan in e.errors.values():
-                print(f"  - {pesan}")
-        except AuthError as e:
-            print(f"\nGagal: {e.message}")
-        if input("Isi ulang form? (y/n): ").strip().lower() != "y":
-            return
-        print()
+def isi_registrasi() -> dict | None:
+    print("\nPeran: 1. Mahasiswa  2. Tenant")
+    pilih = input("Pilih peran: ").strip()
+    role = PILIHAN_ROLE.get(pilih)
+    if role is None:
+        print("Pilihan peran tidak dikenal.")
+        return None
+    return {
+        "role": role,
+        "email": input("Email: "),
+        "password": getpass.getpass("Password: "),
+    }
 
 
 def menu_belum_login(auth: AuthService) -> str | None:
     print("\n=== PESENIN - Auth Service ===")
-    print("1. Registrasi Mahasiswa\n2. Registrasi Tenant\n3. Login\n0. Keluar")
+    print("1. Registrasi\n2. Login\n0. Keluar")
     pilih = input("Pilih: ").strip()
     if pilih == "1":
-        jalankan_registrasi("Registrasi Mahasiswa", FORM_MAHASISWA, auth.register_mahasiswa)
+        data = isi_registrasi()
+        if data is None:
+            return None
+        try:
+            user = auth.register(data)
+            print(f"\nRegistrasi berhasil! Akun {user['email']} ({user['role']}) dibuat.")
+        except AuthError as e:
+            print(f"\nGagal: {e.message}")
     elif pilih == "2":
-        jalankan_registrasi("Registrasi Tenant", FORM_TENANT, auth.register_tenant)
-    elif pilih == "3":
         email = input("Email: ")
         password = getpass.getpass("Password: ")
         try:
@@ -71,23 +57,20 @@ def menu_belum_login(auth: AuthService) -> str | None:
 
 
 def menu_sudah_login(auth: AuthService, token: str) -> str | None:
-    print("\n=== Menu Pengguna ===")
-    print("1. Lihat profil\n2. Kelola menu (khusus tenant)\n"
-          "3. Buat pesanan (khusus mahasiswa)\n4. Lihat token saya\n0. Logout")
+    print("\n=== Menu Auth ===")
+    print("1. Lihat identitas\n2. Cek akses fitur\n3. Lihat token saya\n0. Logout")
     pilih = input("Pilih: ").strip()
     try:
         if pilih == "1":
-            profil = auth.get_profile(token)
-            print(f"\nRole  : {profil['role']}\nEmail : {profil['email']}")
-            for k, v in profil["profile"].items():
-                print(f"{k:<14}: {v}")
+            identitas = auth.get_identity(token)
+            print(f"\nID    : {identitas['id']}")
+            print(f"Role  : {identitas['role']}")
+            print(f"Email : {identitas['email']}")
         elif pilih == "2":
-            auth.authorize(token, "menu:kelola")   # tenant lolos, mahasiswa ditolak
-            print("Akses diterima. (Nanti: fitur tambah/edit/hapus menu)")
+            permission = input("Permission (contoh: menu:kelola): ").strip()
+            auth.authorize(token, permission)
+            print(f"Akses '{permission}' diterima.")
         elif pilih == "3":
-            auth.authorize(token, "pesanan:buat")
-            print("Akses diterima. (Nanti: fitur pesan makanan)")
-        elif pilih == "4":
             print(f"\n{token}")
             print("Claims:", auth.authenticate(token))
         elif pilih == "0":
@@ -97,13 +80,13 @@ def menu_sudah_login(auth: AuthService, token: str) -> str | None:
             print("Pilihan tidak dikenal.")
     except AuthError as e:
         print(f"\nDitolak [{e.code}]: {e.message}")
-        if e.code == "INVALID_TOKEN":     # token habis -> paksa login ulang
+        if e.code == "INVALID_TOKEN":
             return None
     return token
 
 
 def run() -> None:
-    auth = AuthService(UserRepository("data/users.json"), TokenService())
+    auth = AuthService(CredentialRepository("data/credentials.json"), TokenService())
     token = None
     try:
         while True:

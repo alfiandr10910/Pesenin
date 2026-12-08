@@ -1,5 +1,7 @@
 import re
 
+from .models import Role
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE_RE = re.compile(r"^(\+62|62|0)8\d{7,12}$")
 NIM_RE = re.compile(r"^\d{7}$")
@@ -12,7 +14,10 @@ def _wajib(data: dict, field: str, errors: dict, label: str) -> str:
     return value
 
 
-def _cek_umum(data: dict, errors: dict) -> None:
+def validate_registration(data: dict) -> dict:
+    """Validasi kredensial registrasi (email, password, role)."""
+    errors: dict = {}
+
     email = _wajib(data, "email", errors, "Email")
     if email and not EMAIL_RE.match(email):
         errors["email"] = "Format email tidak valid"
@@ -25,6 +30,12 @@ def _cek_umum(data: dict, errors: dict) -> None:
     elif not (any(c.isalpha() for c in password) and any(c.isdigit() for c in password)):
         errors["password"] = "Password harus mengandung huruf dan angka"
 
+    role = str(data.get("role", "")).strip()
+    if role not in Role.values():
+        errors["role"] = "Peran harus salah satu dari: " + ", ".join(Role.values())
+
+    return errors
+
 
 def validate_mahasiswa(data: dict) -> dict:
     errors: dict = {}
@@ -35,7 +46,6 @@ def validate_mahasiswa(data: dict) -> dict:
     telp = _wajib(data, "nomor_telepon", errors, "Nomor telepon")
     if telp and not PHONE_RE.match(telp):
         errors["nomor_telepon"] = "Nomor telepon tidak valid (contoh: 081234567890)"
-    _cek_umum(data, errors)
     return errors
 
 
@@ -47,5 +57,4 @@ def validate_tenant(data: dict) -> dict:
     if kontak and not PHONE_RE.match(kontak):
         errors["nomor_kontak"] = "Nomor kontak tidak valid (contoh: 081234567890)"
     _wajib(data, "deskripsi_toko", errors, "Deskripsi toko")
-    _cek_umum(data, errors)
     return errors
