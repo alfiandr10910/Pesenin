@@ -1,7 +1,7 @@
 import pytest
 from jwt import ExpiredSignatureError, InvalidTokenError
 
-from auth_service.token_service import TokenService
+from auth_service.service import TokenService
 
 SECRET = "kunci-rahasia-yang-cukup-panjang-32byte!"
 
