@@ -1,4 +1,1 @@
-from auth_service.cli import run
-
-if __name__ == "__main__":
-    run()
+from user_service.main import run
