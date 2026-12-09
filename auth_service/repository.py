@@ -1,18 +1,45 @@
-from user_service.repository import UserProfileRepository
-from auth_service.service import TokenService
+import json
+import os
 
-class AuthRepository:
-    def __init__(self, user_service: UserProfileRepository):
-        self.user_service = user_service
-        self.token_service = TokenService()
+from .models import Credential
 
-    def get_user_by_username(self, username: str):
-        return self.user_service.get_user_by_username(username)
 
-    def register_user(self, user_profile):
-        self.user_service.add(user_profile)
-    def login_user(self, username: str, password: str):
-        user = self.get_user_by_username(username)
-        if user and user.profile.get("password") == password:
-            return self.token_service.create(user.id)
-        return None
+class CredentialRepository:
+    def __init__(self, path: str | None = "data/credentials.json"):
+        self.path = path
+        self._credentials: dict[str, Credential] = {}
+        self._load()
+
+    def _load(self) -> None:
+        if self.path and os.path.exists(self.path):
+            with open(self.path, encoding="utf-8") as f:
+                for item in json.load(f):
+                    credential = Credential.from_dict(item)
+                    self._credentials[credential.id] = credential
+
+    def _save(self) -> None:
+        if not self.path:
+            return
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump(
+                [c.to_dict() for c in self._credentials.values()],
+                f,
+                indent=2,
+                ensure_ascii=False,
+            )
+
+    def add(self, credential: Credential) -> None:
+        if self.get_by_email(credential.email):
+            raise ValueError("Email sudah terdaftar")
+        self._credentials[credential.id] = credential
+        self._save()
+
+    def get_by_id(self, user_id: str) -> Credential | None:
+        return self._credentials.get(user_id)
+
+    def get_by_email(self, email: str) -> Credential | None:
+        return next(
+            (c for c in self._credentials.values() if c.email == email),
+            None,
+        )

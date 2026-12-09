@@ -1,4 +1,4 @@
-from auth_service.cli import run as run_auth
+from auth_service.main import run as run_auth
 
 
 def run_user_service() -> None:

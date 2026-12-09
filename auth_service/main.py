@@ -1,35 +1,56 @@
-from auth_service.repository import AuthRepository
-from user_service.repository import UserProfileRepository
+"""Menu CLI auth_service. Hanya input/output, logika ada di service.py."""
+from .repository import CredentialRepository
+from .service import AuthService
+
+FORM_REGISTRASI = [
+    ("email", "Email"),
+    ("password", "Password"),
+]
 
 
-def run():
-    print("========AUTH SERVICE========")
-    print("1. Register")
-    print("2. Login")
-    print("3. Back")
-    fitur = input("Masukkan fitur yang ingin dijalankan : ").strip().lower()
-    if fitur.lower() not in ["register", "login", "back", "1", "2", "3"]:
-        print("Fitur tidak tersedia")
-        return 0
-    if fitur in ["register", "1"]:
-        username = input("Masukkan username : ")
-        password = input("Masukkan password : ")
-        user_profile = {"username": username, "password": password}
-        auth_repo = AuthRepository(UserProfileRepository())
-        auth_repo.register_user(user_profile)
-        print("User berhasil didaftarkan")
-    elif fitur in ["login", "2"]:
-        username = input("Masukkan username : ")
-        password = input("Masukkan password : ")
-        auth_repo = AuthRepository(UserProfileRepository())
-        token = auth_repo.login_user(username, password)
-        if token:
-            print(f"Login berhasil. Token: {token}")
-        else:
-            print("Login gagal. Username atau password salah.")
-    else:
-        return -1
-    pass
+def _isi_form(fields: list[tuple[str, str]]) -> dict:
+    return {key: input(f"{label}: ") for key, label in fields}
+
+
+def _registrasi(service: AuthService) -> None:
+    print("\n=== Registrasi Kredensial ===")
+    try:
+        user = service.register(_isi_form(FORM_REGISTRASI))
+        print(f"Kredensial berhasil dibuat! ID: {user['id']}")
+    except ValueError as e:
+        print(f"\nGagal: {e}")
+
+
+def _login(service: AuthService) -> None:
+    print("\n=== Login ===")
+    hasil = service.login(
+        {"email": input("Email: "), "password": input("Password: ")}
+    )
+    if hasil is None:
+        print("\nLogin gagal. Email atau password salah.")
+        return
+    print(f"\nLogin berhasil. Token: {hasil['access_token']}")
+    print(f"Berlaku selama {hasil['expires_in']} detik.")
+
+
+def run() -> None:
+    service = AuthService(CredentialRepository("data/credentials.json"))
+    try:
+        while True:
+            print("\n=== PESENIN - Auth Service ===")
+            print("1. Registrasi\n2. Login\n0. Kembali")
+            pilih = input("Pilih: ").strip()
+            if pilih == "1":
+                _registrasi(service)
+            elif pilih == "2":
+                _login(service)
+            elif pilih == "0":
+                return
+            else:
+                print("Pilihan tidak dikenal.")
+    except (KeyboardInterrupt, EOFError):
+        print("\nSampai jumpa!")
+
 
 if __name__ == "__main__":
     run()
