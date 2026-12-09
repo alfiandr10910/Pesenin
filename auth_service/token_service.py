@@ -3,9 +3,7 @@ import secrets
 import time
 
 import jwt
-
-from .errors import TokenError
-
+from jwt import InvalidTokenError, ExpiredSignatureError
 
 class TokenService:
     def __init__(self, secret: str | None = None, ttl_seconds: int = 3600):
@@ -13,22 +11,21 @@ class TokenService:
         self._secret = secret or secrets.token_hex(32)
         self.ttl_seconds = ttl_seconds
 
-    def create(self, user_id: str, role: str) -> str:
-        """Bikin token (gelang tiket) setelah user berhasil login."""
+    def create(self, user_id: str) -> str:
         sekarang = int(time.time())
         isi = {
             "sub": user_id,
-            "role": role,
             "iat": sekarang,
             "exp": sekarang + self.ttl_seconds,
         }
         return jwt.encode(isi, self._secret, algorithm="HS256")
 
     def verify(self, token: str) -> dict:
-        """Periksa token. Kalau valid, kembalikan isinya. Kalau tidak, TokenError."""
         try:
             return jwt.decode(token, self._secret, algorithms=["HS256"])
         except jwt.ExpiredSignatureError:
-            raise TokenError("Token sudah kedaluwarsa, silakan login lagi")
+            raise ExpiredSignatureError("Token sudah kedaluwarsa, silakan login ulang")
         except jwt.InvalidTokenError:
-            raise TokenError("Token tidak valid")
+            raise InvalidTokenError("Token tidak valid")
+        except Exception as e:
+            raise Exception(f"Terjadi kesalahan saat memverifikasi token: {str(e)}")
