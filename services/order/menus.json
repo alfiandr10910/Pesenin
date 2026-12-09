@@ -14,8 +14,11 @@
     "kategori": "Makanan Berat",
     "harga": 18000,
     "deskripsi": "Ayam goreng crispy dengan sambal geprek",
-    "stok": 5,
-    "tersedia": true
+    "stok": 2,
+    "tersedia": true,
+    "total_rating": 5.0,
+    "jumlah_rating": 1,
+    "rating_rata_rata": 5.0
   },
   {
     "id": 3,
