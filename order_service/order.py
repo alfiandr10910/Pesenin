@@ -348,8 +348,7 @@ def show_orders(state: dict) -> None:
           else " | Rating: Belum dinilai"
       )
       print(
-          f"    - {qty}x {nama} ="
-          f" {format_rupiah(subtotal)}{rating_str}"
+          f"    - {qty}x {nama} = {format_rupiah(subtotal)}{rating_str}"
       )
     ulasan_kantin = o.get("ulasan_kantin")
     if ulasan_kantin:
@@ -505,47 +504,3 @@ def tulis_ulasan_kantin(state: dict) -> None:
   order["waktu_ulasan"] = datetime.now().isoformat(timespec="seconds")
   save_orders_state(state)
   print("Ulasan kantin berhasil disimpan secara terpisah.")
-
-
-def main() -> None:
-  menus = load_menus()
-  state = load_orders_state()
-
-  while True:
-    print("\n=== LAYANAN PESANAN PESENIN (CLI) ===")
-    print("1. Lihat Menu")
-    print("2. Tambah ke Keranjang")
-    print("3. Lihat Keranjang")
-    print("4. Checkout (Ambil & Bayar Tunai di Kantin)")
-    print("5. Lihat Daftar Pesanan")
-    print("6. Simulasi Status Pesanan")
-    print("7. Beri Rating Per Makanan")
-    print("8. Tulis Ulasan Kantin (Terpisah)")
-    print("0. Keluar")
-    pilih = input("Pilih menu: ").strip()
-
-    if pilih == "1":
-      show_menus(menus)
-    elif pilih == "2":
-      add_to_cart(state, menus)
-    elif pilih == "3":
-      show_cart(state)
-    elif pilih == "4":
-      checkout(state, menus)
-    elif pilih == "5":
-      show_orders(state)
-    elif pilih == "6":
-      simulasi_status_pesanan(state, menus)
-    elif pilih == "7":
-      beri_rating_per_makanan(state, menus)
-    elif pilih == "8":
-      tulis_ulasan_kantin(state)
-    elif pilih == "0":
-      print("Program dihentikan.")
-      break
-    else:
-      print("Pilihan tidak dikenali.")
-
-
-if __name__ == "__main__":
-  main()
