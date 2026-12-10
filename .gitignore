@@ -6,3 +6,4 @@ venv/
 !*.env.example
 data/users.json
 data/credentials.json
+arch*.md

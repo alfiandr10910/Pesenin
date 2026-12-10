@@ -1,56 +1,82 @@
-from .errors import NotFoundError, ValidationError
-from .models import Role, UserProfile
-from .repository import UserProfileRepository
-from .validators import validate_mahasiswa, validate_tenant
+from pydantic import ValidationError as PydanticValidationError
+
+from .errors import UserNotFoundError, ValidationError
+from .models import (ROLE_FIELDS, ROLE_INPUT, Role, User,
+                     format_errors)
+from .repository import UserRepository
 
 
 class UserService:
-    """Lapisan bisnis user_service: pengelolaan profil pengguna."""
-
-    def __init__(self, repo: UserProfileRepository):
+    def __init__(self, repo: UserRepository):
         self.repo = repo
 
-    def register_mahasiswa(self, data: dict, user_id: str | None = None) -> dict:
-        errors = validate_mahasiswa(data)
-        if errors:
-            raise ValidationError(errors)
-        user = UserProfile(
-            id=user_id or UserProfile.new_id(),
-            role=Role.MAHASISWA,
-            profile={
-                "nim": data["nim"].strip(),
-                "nama_lengkap": data["nama_lengkap"].strip(),
-                "nomor_telepon": data["nomor_telepon"].strip(),
-            },
+    def _daftar(self, role: Role, data: dict) -> dict:
+        schema = ROLE_INPUT[role]
+        try:
+            validated = schema(**data)
+        except PydanticValidationError as exc:
+            raise ValidationError(format_errors(exc, role)) from exc
+
+        user = User(
+            id=User.new_id(),
+            role=role,
+            email=validated.email,
+            profile={field: getattr(validated, field)
+                     for field in ROLE_FIELDS[role]},
         )
         self.repo.add(user)
         return user.to_public()
 
-    def register_tenant(self, data: dict, user_id: str | None = None) -> dict:
-        errors = validate_tenant(data)
-        if errors:
-            raise ValidationError(errors)
-        user = UserProfile(
-            id=user_id or UserProfile.new_id(),
-            role=Role.TENANT,
-            profile={
-                "nama_toko": data["nama_toko"].strip(),
-                "nama_pemilik": data["nama_pemilik"].strip(),
-                "nomor_kontak": data["nomor_kontak"].strip(),
-                "deskripsi_toko": data["deskripsi_toko"].strip(),
-            },
-        )
-        self.repo.add(user)
+    def register_mahasiswa(self, data: dict) -> dict:
+        return self._daftar(Role.MAHASISWA, data)
+
+    def register_tenant(self, data: dict) -> dict:
+        return self._daftar(Role.TENANT, data)
+
+    def list_users(self, role: Role | str | None = None) -> list[dict]:
+        role_enum = self._parse_role(role)
+        return [user.to_public() for user in self.repo.list_all(role_enum)]
+
+    def get_user(self, user_id: str) -> dict:
+        user = self.repo.get_by_id(user_id.strip())
+        if user is None:
+            raise UserNotFoundError("User tidak ditemukan")
         return user.to_public()
 
-    def get_profile(self, user_id: str) -> dict:
-        user = self.repo.get_by_id(user_id)
+    def update_user(self, user_id: str, data: dict) -> dict:
+        user = self.repo.get_by_id(user_id.strip())
         if user is None:
-            raise NotFoundError("Profil pengguna tidak ditemukan")
+            raise UserNotFoundError("User tidak ditemukan")
+
+        candidate = {"email": user.email, **user.profile}
+        candidate.update({key: value for key, value in data.items()
+                          if value is not None})
+
+        schema = ROLE_INPUT[user.role]
+        try:
+            validated = schema(**candidate)
+        except PydanticValidationError as exc:
+            raise ValidationError(format_errors(exc, user.role)) from exc
+
+        updated = user.model_copy(update={
+            "email": validated.email,
+            "profile": {field: getattr(validated, field)
+                        for field in ROLE_FIELDS[user.role]},
+        })
+        self.repo.update(updated)
+        return updated.to_public()
+
+    def delete_user(self, user_id: str) -> dict:
+        user = self.repo.delete(user_id.strip())
+        if user is None:
+            raise UserNotFoundError("User tidak ditemukan")
         return user.to_public()
 
-    def get_profile_by_nim(self, nim: str) -> dict:
-        user = self.repo.get_by_nim(nim.strip())
-        if user is None:
-            raise NotFoundError("Profil dengan NIM tersebut tidak ditemukan")
-        return user.to_public()
+    @staticmethod
+    def _parse_role(role: Role | str | None) -> Role | None:
+        if role is None or isinstance(role, Role):
+            return role
+        try:
+            return Role(role)
+        except ValueError as exc:
+            raise ValidationError({"role": f"Peran tidak dikenal: {role}"}) from exc

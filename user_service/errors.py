@@ -1,10 +1,4 @@
-"""Profil pengguna.
-
-Kredensial login (email/password) dikelola auth_service; di sini hanya data profil.
-"""
-
-
-class UserServiceError(Exception):
+class UserError(Exception):
     code = "USER_ERROR"
 
     def __init__(self, message: str):
@@ -12,7 +6,7 @@ class UserServiceError(Exception):
         self.message = message
 
 
-class ValidationError(UserServiceError):
+class ValidationError(UserError):
     code = "VALIDATION_ERROR"
 
     def __init__(self, errors: dict):
@@ -20,9 +14,9 @@ class ValidationError(UserServiceError):
         self.errors = errors
 
 
-class DuplicateError(UserServiceError):
+class DuplicateError(UserError):
     code = "DUPLICATE"
 
 
-class NotFoundError(UserServiceError):
-    code = "NOT_FOUND"
+class UserNotFoundError(UserError):
+    code = "USER_NOT_FOUND"
