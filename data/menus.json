@@ -1,0 +1,62 @@
+[
+    {
+        "id": 1,
+        "nama": "Nasi Goreng",
+        "kategori": "Makanan Berat",
+        "harga": 15000,
+        "deskripsi": "Nasi goreng dengan telur dan sayuran",
+        "stok": 10,
+        "tersedia": true,
+        "tenant_id": "56985051fcf54389a8c1b822cafdb355"
+    },
+    {
+        "id": 2,
+        "nama": "Ayam Geprek",
+        "kategori": "Makanan Berat",
+        "harga": 18000,
+        "deskripsi": "Ayam goreng crispy dengan sambal geprek",
+        "stok": 8,
+        "tersedia": true,
+        "tenant_id": "56985051fcf54389a8c1b822cafdb355"
+    },
+    {
+        "id": 3,
+        "nama": "Mie Ayam",
+        "kategori": "Makanan Berat",
+        "harga": 12000,
+        "deskripsi": "Mie ayam dengan topping ayam dan sayuran",
+        "stok": 12,
+        "tersedia": true,
+        "tenant_id": "56985051fcf54389a8c1b822cafdb355"
+    },
+    {
+        "id": 4,
+        "nama": "Es Teh Manis",
+        "kategori": "Minuman",
+        "harga": 5000,
+        "deskripsi": "Teh manis dingin",
+        "stok": 20,
+        "tersedia": true,
+        "tenant_id": "56985051fcf54389a8c1b822cafdb355"
+    },
+    {
+        "id": 5,
+        "nama": "Jus Jeruk",
+        "kategori": "Minuman",
+        "harga": 8000,
+        "deskripsi": "Jus jeruk segar",
+        "stok": 0,
+        "tersedia": false,
+        "tenant_id": "56985051fcf54389a8c1b822cafdb355"
+    },
+    {
+        "id": 6,
+        "tenant_id": "56985051fcf54389a8c1b822cafdb355",
+        "nama": "Bakso Urat Spesial",
+        "kategori": "Makanan Berat",
+        "harga": 17000,
+        "deskripsi": "Bakso sapi urat spesial dengan kuah gurih",
+        "stok": 10,
+        "tersedia": true
+    }
+]

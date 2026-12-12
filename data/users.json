@@ -1,0 +1,24 @@
+[
+  {
+    "id": "56985051fcf54389a8c1b822cafdb355",
+    "role": "tenant",
+    "email": "kantin.sejahtera@gmail.com",
+    "profile": {
+      "nama_toko": "Kantin Sejahtera",
+      "nama_pemilik": "Andi",
+      "nomor_kontak": "081234567890",
+      "deskripsi_toko": "Menjual makanan dan minuman"
+    }
+  },
+  {
+    "id": "73acc4ef29c24a379f305cc6dcb33798",
+    "role": "tenant",
+    "email": "warung.makmur@gmail.com",
+    "profile": {
+      "nama_toko": "Warung Makmur",
+      "nama_pemilik": "Budi",
+      "nomor_kontak": "081234567891",
+      "deskripsi_toko": "Menjual makanan dan minuman"
+    }
+  }
+]

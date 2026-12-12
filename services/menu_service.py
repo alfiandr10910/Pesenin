@@ -22,13 +22,22 @@ def simpan_menu(data):
         json.dump(data, file, indent=4, ensure_ascii=False)
 
 
-# Menampilkan semua menu
-def tampilkan_menu():
+# Menampilkan menu berdasarkan tenant
+def tampilkan_menu(tenant_id):
     menus = baca_menu()
+
+    menus_tenant = [
+        menu for menu in menus
+        if menu.get("tenant_id") == tenant_id
+    ]
 
     print("\n=== DAFTAR MENU PESENIN ===")
 
-    for menu in menus:
+    if not menus_tenant:
+        print("Tenant ini belum memiliki menu.")
+        return
+
+    for menu in menus_tenant:
         print(f"ID       : {menu['id']}")
         print(f"Nama     : {menu['nama']}")
         print(f"Kategori : {menu['kategori']}")
@@ -36,10 +45,10 @@ def tampilkan_menu():
         print(f"Stok     : {menu['stok']}")
         print(f"Status   : {'Tersedia' if menu['tersedia'] else 'Tidak Tersedia'}")
         print("---------------------------")
-        
 
-# Menambahkan menu baru
-def tambah_menu(nama, kategori, harga, deskripsi, stok):
+
+# Menambahkan menu baru berdasarkan tenant
+def tambah_menu(tenant_id, nama, kategori, harga, deskripsi, stok):
     if not nama.strip():
         print("Nama produk tidak boleh kosong!")
         return
@@ -55,11 +64,16 @@ def tambah_menu(nama, kategori, harga, deskripsi, stok):
     if not kategori.strip():
         print("Kategori tidak boleh kosong!")
         return
+    
+    if not deskripsi.strip():
+        print("Deskripsi produk tidak boleh kosong!")
+        return
 
     menus = baca_menu()
 
     menu_baru = {
         "id": max([menu["id"] for menu in menus], default=0) + 1,
+        "tenant_id": tenant_id,
         "nama": nama,
         "kategori": kategori,
         "harga": harga,
@@ -74,13 +88,14 @@ def tambah_menu(nama, kategori, harga, deskripsi, stok):
     print(f"Menu {nama} berhasil ditambahkan!")
 
 
-# Mencari menu berdasarkan nama
-def cari_menu(nama):
+# Mencari menu berdasarkan nama dan tenant
+def cari_menu(tenant_id, nama):
     menus = baca_menu()
 
     hasil = [
         menu for menu in menus
-        if nama.lower() in menu["nama"].lower()
+        if menu.get("tenant_id") == tenant_id
+        and nama.lower() in menu["nama"].lower()
     ]
 
     if hasil:
@@ -94,13 +109,14 @@ def cari_menu(nama):
         print("Menu tidak ditemukan.")
 
 
-# Menampilkan produk berdasarkan kategori
-def filter_kategori(kategori):
+# Menampilkan produk berdasarkan kategori dan tenant
+def filter_kategori(tenant_id, kategori):
     menus = baca_menu()
 
     hasil = [
         menu for menu in menus
-        if menu["kategori"].lower() == kategori.lower()
+        if menu.get("tenant_id") == tenant_id
+        and menu["kategori"].lower() == kategori.lower()
     ]
 
     if hasil:
@@ -116,8 +132,8 @@ def filter_kategori(kategori):
         print("Produk dalam kategori tersebut tidak ditemukan.")
 
 
-# Mengedit informasi menu
-def edit_menu(id_menu, nama, kategori, harga, deskripsi):
+# Mengedit informasi menu berdasarkan tenant
+def edit_menu(tenant_id, id_menu, nama, kategori, harga, deskripsi):
     if not nama.strip():
         print("Nama produk tidak boleh kosong!")
         return
@@ -137,7 +153,7 @@ def edit_menu(id_menu, nama, kategori, harga, deskripsi):
     menus = baca_menu()
 
     for menu in menus:
-        if menu["id"] == id_menu:
+        if menu["id"] == id_menu and menu.get("tenant_id") == tenant_id:
             menu["nama"] = nama
             menu["kategori"] = kategori
             menu["harga"] = harga
@@ -147,33 +163,33 @@ def edit_menu(id_menu, nama, kategori, harga, deskripsi):
             print("Menu berhasil diperbarui!")
             return
 
-    print("Menu tidak ditemukan.")
+    print("Menu tidak ditemukan atau bukan milik tenant ini.")
 
 
-# Menghapus menu
-def hapus_menu(id_menu):
+# Menghapus menu berdasarkan tenant
+def hapus_menu(tenant_id, id_menu):
     menus = baca_menu()
 
     for menu in menus:
-        if menu["id"] == id_menu:
+        if menu["id"] == id_menu and menu.get("tenant_id") == tenant_id:
             menus.remove(menu)
             simpan_menu(menus)
             print("Menu berhasil dihapus!")
             return
 
-    print("Menu tidak ditemukan.")
-    
+    print("Menu tidak ditemukan atau bukan milik tenant ini.")
 
-# Memperbarui stok produk
-def update_stok(id_menu, stok_baru):
+
+# Memperbarui stok produk berdasarkan tenant
+def update_stok(tenant_id, id_menu, stok_baru):
+    if stok_baru < 0:
+        print("Stok tidak boleh negatif!")
+        return
+
     menus = baca_menu()
 
     for menu in menus:
-        if menu["id"] == id_menu:
-            if stok_baru < 0:
-                print("Stok tidak boleh negatif!")
-                return
-
+        if menu["id"] == id_menu and menu.get("tenant_id") == tenant_id:
             menu["stok"] = stok_baru
             menu["tersedia"] = stok_baru > 0
 
@@ -182,15 +198,15 @@ def update_stok(id_menu, stok_baru):
             print("Stok produk berhasil diperbarui!")
             return
 
-    print("Produk tidak ditemukan.")
-    
-    
-# Menampilkan detail produk
-def detail_menu(id_menu):
+    print("Produk tidak ditemukan atau bukan milik tenant ini.")
+
+
+# Menampilkan detail produk berdasarkan tenant
+def detail_menu(tenant_id, id_menu):
     menus = baca_menu()
 
     for menu in menus:
-        if menu["id"] == id_menu:
+        if menu["id"] == id_menu and menu.get("tenant_id") == tenant_id:
             print("\n=== DETAIL PRODUK ===")
             print(f"ID          : {menu['id']}")
             print(f"Nama        : {menu['nama']}")
@@ -202,15 +218,16 @@ def detail_menu(id_menu):
             print("---------------------------")
             return
 
-    print("Produk tidak ditemukan.")
+    print("Produk tidak ditemukan atau bukan milik tenant ini.")
 
 
-# Memperbarui status ketersediaan produk
-def update_ketersediaan(id_menu, tersedia):
+
+# Memperbarui status ketersediaan berdasarkan tenant
+def update_ketersediaan(tenant_id, id_menu, tersedia):
     menus = baca_menu()
 
     for menu in menus:
-        if menu["id"] == id_menu:
+        if menu["id"] == id_menu and menu.get("tenant_id") == tenant_id:
             if tersedia and menu["stok"] <= 0:
                 print("Produk tidak bisa tersedia karena stok habis!")
                 return
@@ -221,4 +238,4 @@ def update_ketersediaan(id_menu, tersedia):
             print("Status ketersediaan berhasil diperbarui!")
             return
 
-    print("Produk tidak ditemukan.")
+    print("Produk tidak ditemukan atau bukan milik tenant ini.")
