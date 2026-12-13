@@ -30,6 +30,7 @@ AKSI = [
 ]
 
 
+# Minta isian untuk setiap field form
 def isi_form(fields: list[tuple[str, str]]) -> dict | None:
     data = {}
     for key, label in fields:
@@ -40,6 +41,7 @@ def isi_form(fields: list[tuple[str, str]]) -> dict | None:
     return data
 
 
+# Jalankan registrasi dan tampilkan error validasi
 def jalankan_registrasi(judul: str, fields, fungsi_daftar) -> None:
     tui.judul(judul)
     while True:
@@ -62,6 +64,7 @@ def jalankan_registrasi(judul: str, fields, fungsi_daftar) -> None:
         print()
 
 
+# Tampilkan detail satu user
 def tampilkan_user(user: dict) -> None:
     tui.judul(f"Detail User · {user['role']}")
     tui.info(f"ID    : {user['id']}")
@@ -71,6 +74,7 @@ def tampilkan_user(user: dict) -> None:
         tui.info(f"{key.replace('_', ' ').title():<14}: {value}")
 
 
+# Tampilkan semua user
 def menu_daftar_user(service: UserService) -> None:
     users = service.list_users()
     if not users:
@@ -83,6 +87,7 @@ def menu_daftar_user(service: UserService) -> None:
     tui.info(f"Total: {len(users)} user")
 
 
+# Cari user berdasarkan ID lalu tampilkan
 def menu_lihat_user(service: UserService) -> None:
     user_id = tui.tanya("ID user:")
     if user_id is None:
@@ -93,6 +98,7 @@ def menu_lihat_user(service: UserService) -> None:
         tui.gagal(exc.message)
 
 
+# Ubah field user yang diisi
 def menu_ubah_user(service: UserService) -> None:
     user_id = tui.tanya("ID user:")
     if user_id is None:
@@ -134,6 +140,7 @@ def menu_ubah_user(service: UserService) -> None:
     tampilkan_user(updated)
 
 
+# Hapus user setelah konfirmasi
 def menu_hapus_user(service: UserService) -> None:
     user_id = tui.tanya("ID user:")
     if user_id is None:
@@ -158,6 +165,7 @@ def menu_hapus_user(service: UserService) -> None:
     tui.ok("User berhasil dihapus.")
 
 
+# Tampilkan menu lalu jalankan pilihan
 def menu(service: UserService) -> bool:
     pilih = tui.pilih("Pilih aksi:", AKSI)
     if pilih is None or pilih == "Kembali":
@@ -182,6 +190,7 @@ def menu(service: UserService) -> bool:
     return True
 
 
+# Siapkan service lalu jalankan menu
 def run() -> None:
     service = UserService(UserRepository("data/users.json"))
     tui.banner(JUDUL, "Kelola data mahasiswa dan tenant")

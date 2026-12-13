@@ -1,4 +1,3 @@
-"""Model data dan validasi user menggunakan Pydantic."""
 import re
 import uuid
 from enum import Enum
@@ -25,13 +24,16 @@ class User(BaseModel):
     email: str
     profile: dict[str, str]
 
+    # Buat ID user acak
     @staticmethod
     def new_id() -> str:
         return uuid.uuid4().hex
 
+    # Ubah user menjadi dict untuk luar service
     def to_public(self) -> dict:
         return self.model_dump(mode="json")
 
+    # Buat user dari data tersimpan
     @classmethod
     def from_record(cls, data: dict) -> "User":
         return cls.model_validate(data)
@@ -42,6 +44,7 @@ class _UserInput(BaseModel):
 
     email: str
 
+    # Validasi format email
     @field_validator("email")
     @classmethod
     def validasi_email(cls, value: str) -> str:
@@ -57,6 +60,7 @@ class MahasiswaInput(_UserInput):
     nama_lengkap: str
     nomor_telepon: str
 
+    # Validasi NIM tujuh digit
     @field_validator("nim")
     @classmethod
     def validasi_nim(cls, value: str) -> str:
@@ -66,6 +70,7 @@ class MahasiswaInput(_UserInput):
             raise ValueError("NIM harus 7 digit angka")
         return value
 
+    # Pastikan nama lengkap terisi
     @field_validator("nama_lengkap")
     @classmethod
     def validasi_nama(cls, value: str) -> str:
@@ -73,6 +78,7 @@ class MahasiswaInput(_UserInput):
             raise ValueError("Nama lengkap wajib diisi")
         return value
 
+    # Validasi nomor telepon
     @field_validator("nomor_telepon")
     @classmethod
     def validasi_telepon(cls, value: str) -> str:
@@ -89,6 +95,7 @@ class TenantInput(_UserInput):
     nomor_kontak: str
     deskripsi_toko: str
 
+    # Pastikan nama toko terisi
     @field_validator("nama_toko")
     @classmethod
     def validasi_nama_toko(cls, value: str) -> str:
@@ -96,6 +103,7 @@ class TenantInput(_UserInput):
             raise ValueError("Nama toko/kantin wajib diisi")
         return value
 
+    # Pastikan nama pemilik terisi
     @field_validator("nama_pemilik")
     @classmethod
     def validasi_nama_pemilik(cls, value: str) -> str:
@@ -103,6 +111,7 @@ class TenantInput(_UserInput):
             raise ValueError("Nama pemilik wajib diisi")
         return value
 
+    # Validasi nomor kontak
     @field_validator("nomor_kontak")
     @classmethod
     def validasi_kontak(cls, value: str) -> str:
@@ -112,6 +121,7 @@ class TenantInput(_UserInput):
             raise ValueError("Nomor kontak tidak valid (contoh: 081234567890)")
         return value
 
+    # Pastikan deskripsi toko terisi
     @field_validator("deskripsi_toko")
     @classmethod
     def validasi_deskripsi(cls, value: str) -> str:
@@ -147,6 +157,7 @@ LABELS: dict[Role, dict[str, str]] = {
 }
 
 
+# Ubah error Pydantic menjadi pesan ramah
 def format_errors(exc: PydanticValidationError, role: Role) -> dict[str, str]:
     """Ubah error Pydantic menjadi pesan yang ramah untuk CLI."""
     labels = LABELS[role]

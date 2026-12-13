@@ -9,6 +9,7 @@ BASE_DIR = Path(__file__).parent
 services_pattern = re.compile(r"^.+_service$")
 
 
+# Ambil nama folder service yang tersedia
 def daftar_service() -> list[str]:
     return sorted(
         item.name
@@ -17,6 +18,7 @@ def daftar_service() -> list[str]:
     )
 
 
+# Ambil judul tampilan dari service
 def nama_tampil(service: str) -> str:
     try:
         module = importlib.import_module(f"{service}.main")
@@ -28,6 +30,7 @@ def nama_tampil(service: str) -> str:
     return service.removesuffix("_service").replace("_", " ").title()
 
 
+# Jalankan service yang dipilih
 def buka(service: str) -> None:
     try:
         module = importlib.import_module(f"{service}.main")
@@ -38,6 +41,7 @@ def buka(service: str) -> None:
         tui.gagal(f"{nama_tampil(service)} berhenti: {exc}")
 
 
+# Tampilkan menu utama lalu buka service
 def main() -> None:
     services = daftar_service()
     tui.banner("P E S E N I N", "Sistem pemesanan take away kantin")

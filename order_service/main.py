@@ -8,11 +8,13 @@ import tui
 JUDUL = "Pesanan"
 
 
+# Minta input teks lalu rapikan spasinya
 def _tanya_teks(prompt: str):
     nilai = tui.tanya(prompt)
     return None if nilai is None else nilai.strip()
 
 
+# Minta input lalu ubah ke angka
 def _input_int(prompt: str):
     nilai = _tanya_teks(prompt)
     try:
@@ -21,6 +23,7 @@ def _input_int(prompt: str):
         return None
 
 
+# Tampilkan daftar menu
 def show_menus(menus: list[dict]):
     tui.judul("Daftar Menu")
     if not menus:
@@ -34,6 +37,7 @@ def show_menus(menus: list[dict]):
         tui.info(f"[{mid}] {nama} · Rp{int(m.get('harga', 0)):,} · {status}")
 
 
+# Tampilkan daftar pesanan
 def show_orders():
     orders = service.list_orders()
     tui.judul("Daftar Order")
@@ -49,6 +53,7 @@ def show_orders():
         )
 
 
+# Minta data lalu buat pesanan baru
 def buat_order(menus, tenants, mahasiswas):
     show_menus(menus)
     id_tenant = _tanya_teks("ID tenant:")
@@ -75,6 +80,7 @@ def buat_order(menus, tenants, mahasiswas):
         tui.gagal(f"Gagal: {e}")
 
 
+# Tampilkan menu pesanan
 def run(menus=None, tenants=None, mahasiswas=None):
     # data referensi (tenant/menu/mahasiswa) datang dari service lain via parameter.
     menus = menus or []

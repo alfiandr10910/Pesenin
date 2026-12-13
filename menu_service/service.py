@@ -11,18 +11,21 @@ DATA_FILE = os.path.join(
 
 
 # Membaca data menu
+# Baca data menu dari file
 def baca_menu():
     with open(DATA_FILE, "r", encoding="utf-8") as file:
         return json.load(file)
 
 
 # Menyimpan data menu
+# Simpan data menu ke file
 def simpan_menu(data):
     with open(DATA_FILE, "w", encoding="utf-8") as file:
         json.dump(data, file, indent=4, ensure_ascii=False)
 
 
 # Menampilkan semua menu
+# Tampilkan semua menu
 def tampilkan_menu():
     menus = baca_menu()
 
@@ -39,6 +42,7 @@ def tampilkan_menu():
         
 
 # Menambahkan menu baru
+# Tambahkan menu baru
 def tambah_menu(nama, kategori, harga, deskripsi, stok):
     if not nama.strip():
         print("Nama produk tidak boleh kosong!")
@@ -75,6 +79,7 @@ def tambah_menu(nama, kategori, harga, deskripsi, stok):
 
 
 # Mencari menu berdasarkan nama
+# Cari menu berdasarkan nama
 def cari_menu(nama):
     menus = baca_menu()
 
@@ -95,6 +100,7 @@ def cari_menu(nama):
 
 
 # Menampilkan produk berdasarkan kategori
+# Tampilkan menu dalam satu kategori
 def filter_kategori(kategori):
     menus = baca_menu()
 
@@ -117,6 +123,7 @@ def filter_kategori(kategori):
 
 
 # Mengedit informasi menu
+# Ubah data menu berdasarkan ID
 def edit_menu(id_menu, nama, kategori, harga, deskripsi):
     if not nama.strip():
         print("Nama produk tidak boleh kosong!")
@@ -151,6 +158,7 @@ def edit_menu(id_menu, nama, kategori, harga, deskripsi):
 
 
 # Menghapus menu
+# Hapus menu berdasarkan ID
 def hapus_menu(id_menu):
     menus = baca_menu()
 
@@ -165,6 +173,7 @@ def hapus_menu(id_menu):
     
 
 # Memperbarui stok produk
+# Perbarui stok menu
 def update_stok(id_menu, stok_baru):
     menus = baca_menu()
 
@@ -186,6 +195,7 @@ def update_stok(id_menu, stok_baru):
     
     
 # Menampilkan detail produk
+# Tampilkan detail satu menu
 def detail_menu(id_menu):
     menus = baca_menu()
 
@@ -206,6 +216,7 @@ def detail_menu(id_menu):
 
 
 # Memperbarui status ketersediaan produk
+# Ubah status ketersediaan menu
 def update_ketersediaan(id_menu, tersedia):
     menus = baca_menu()
 

@@ -1,4 +1,3 @@
-"""Menu TUI auth_service: hanya set dan verify token."""
 from jwt import ExpiredSignatureError, InvalidTokenError
 
 import tui
@@ -9,6 +8,7 @@ JUDUL = "Kelola Token"
 MENU = ["Terbitkan token", "Verifikasi token", "Kembali"]
 
 
+# Minta user ID lalu terbitkan token
 def _terbitkan(service: AuthService) -> None:
     user_id = tui.tanya("User ID:")
     if user_id is None:
@@ -22,6 +22,7 @@ def _terbitkan(service: AuthService) -> None:
         tui.gagal(f"Gagal: {e}")
 
 
+# Minta token lalu cek kevalidannya
 def _verifikasi(service: AuthService) -> None:
     token = tui.tanya("Token:")
     if token is None:
@@ -33,6 +34,7 @@ def _verifikasi(service: AuthService) -> None:
         tui.gagal(f"Token tidak valid: {e}")
 
 
+# Tampilkan menu kelola token
 def run() -> None:
     service = AuthService(TokenRepository())
     tui.banner(JUDUL, "Terbitkan dan verifikasi akses")
