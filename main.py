@@ -4,7 +4,7 @@ from pathlib import Path
 
 import questionary
 import tui
-from user_service.errors import UserError
+from user_service.errors import UserError, ValidationError
 from user_service.service import user_service_default
 
 BASE_DIR = Path(__file__).parent
