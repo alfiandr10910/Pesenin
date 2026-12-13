@@ -43,7 +43,7 @@ def tampilkan_menu(tenant_id):
         print(f"Kategori : {menu['kategori']}")
         print(f"Harga    : Rp{menu['harga']}")
         print(f"Stok     : {menu['stok']}")
-        print(f"Status   : {'Tersedia' if menu['tersedia'] else 'Tidak Tersedia'}")
+        print(f"Status   : {'Tersedia' if menu['stok'] > 0 else 'Tidak Tersedia'}")
         print("---------------------------")
 
 
@@ -78,8 +78,7 @@ def tambah_menu(tenant_id, nama, kategori, harga, deskripsi, stok):
         "kategori": kategori,
         "harga": harga,
         "deskripsi": deskripsi,
-        "stok": stok,
-        "tersedia": stok > 0
+        "stok": stok
     }
 
     menus.append(menu_baru)
@@ -191,7 +190,6 @@ def update_stok(tenant_id, id_menu, stok_baru):
     for menu in menus:
         if menu["id"] == id_menu and menu.get("tenant_id") == tenant_id:
             menu["stok"] = stok_baru
-            menu["tersedia"] = stok_baru > 0
 
             simpan_menu(menus)
 
@@ -214,28 +212,8 @@ def detail_menu(tenant_id, id_menu):
             print(f"Harga       : Rp{menu['harga']}")
             print(f"Deskripsi   : {menu['deskripsi']}")
             print(f"Stok        : {menu['stok']}")
-            print(f"Ketersediaan: {'Tersedia' if menu['tersedia'] else 'Tidak Tersedia'}")
+            print(f"Ketersediaan: {'Tersedia' if menu['stok'] > 0 else 'Tidak Tersedia'}")
             print("---------------------------")
-            return
-
-    print("Produk tidak ditemukan atau bukan milik tenant ini.")
-
-
-
-# Memperbarui status ketersediaan berdasarkan tenant
-def update_ketersediaan(tenant_id, id_menu, tersedia):
-    menus = baca_menu()
-
-    for menu in menus:
-        if menu["id"] == id_menu and menu.get("tenant_id") == tenant_id:
-            if tersedia and menu["stok"] <= 0:
-                print("Produk tidak bisa tersedia karena stok habis!")
-                return
-
-            menu["tersedia"] = tersedia
-            simpan_menu(menus)
-
-            print("Status ketersediaan berhasil diperbarui!")
             return
 
     print("Produk tidak ditemukan atau bukan milik tenant ini.")

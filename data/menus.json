@@ -6,7 +6,6 @@
         "harga": 15000,
         "deskripsi": "Nasi goreng dengan telur dan sayuran",
         "stok": 10,
-        "tersedia": true,
         "tenant_id": "56985051fcf54389a8c1b822cafdb355"
     },
     {
@@ -16,7 +15,6 @@
         "harga": 18000,
         "deskripsi": "Ayam goreng crispy dengan sambal geprek",
         "stok": 8,
-        "tersedia": true,
         "tenant_id": "56985051fcf54389a8c1b822cafdb355"
     },
     {
@@ -26,7 +24,6 @@
         "harga": 12000,
         "deskripsi": "Mie ayam dengan topping ayam dan sayuran",
         "stok": 12,
-        "tersedia": true,
         "tenant_id": "56985051fcf54389a8c1b822cafdb355"
     },
     {
@@ -36,7 +33,6 @@
         "harga": 5000,
         "deskripsi": "Teh manis dingin",
         "stok": 20,
-        "tersedia": true,
         "tenant_id": "56985051fcf54389a8c1b822cafdb355"
     },
     {
@@ -46,17 +42,15 @@
         "harga": 8000,
         "deskripsi": "Jus jeruk segar",
         "stok": 0,
-        "tersedia": false,
         "tenant_id": "56985051fcf54389a8c1b822cafdb355"
     },
     {
         "id": 6,
-        "tenant_id": "56985051fcf54389a8c1b822cafdb355",
         "nama": "Bakso Urat Spesial",
         "kategori": "Makanan Berat",
         "harga": 17000,
         "deskripsi": "Bakso sapi urat spesial dengan kuah gurih",
         "stok": 10,
-        "tersedia": true
+        "tenant_id": "56985051fcf54389a8c1b822cafdb355"
     }
 ]

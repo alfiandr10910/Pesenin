@@ -40,7 +40,6 @@ def run():
         print("6. Hapus Menu")
         print("7. Update Stok")
         print("8. Detail Menu")
-        print("9. Update Ketersediaan")
         print("0. Kembali")
 
         pilihan = input("Pilih menu: ")
@@ -114,23 +113,6 @@ def run():
                 continue
 
             menu_service.detail_menu(tenant_id, id_menu)
-
-        elif pilihan == "9":
-            try:
-                id_menu = int(input("ID menu: "))
-            except ValueError:
-                print("ID harus berupa angka.")
-                continue
-
-            status = input("Tersedia? (y/n): ").lower()
-
-            if status not in ["y", "n"]:
-                print("Masukkan y atau n.")
-                continue
-
-            menu_service.update_ketersediaan(
-                tenant_id, id_menu, status == "y"
-            )
 
         elif pilihan == "0":
             break
