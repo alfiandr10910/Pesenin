@@ -2,32 +2,63 @@ import importlib
 import re
 from pathlib import Path
 
+import questionary
+import tui
+
 BASE_DIR = Path(__file__).parent
 services_pattern = re.compile(r"^.+_service$")
 
-services = sorted(
-    item.name
-    for item in BASE_DIR.iterdir()
-    if item.is_dir() and services_pattern.match(item.name)
-)
+
+def daftar_service() -> list[str]:
+    return sorted(
+        item.name
+        for item in BASE_DIR.iterdir()
+        if item.is_dir() and services_pattern.match(item.name)
+    )
+
+
+def nama_tampil(service: str) -> str:
+    try:
+        module = importlib.import_module(f"{service}.main")
+        judul = getattr(module, "JUDUL", None)
+        if judul:
+            return judul
+    except Exception:
+        pass
+    return service.removesuffix("_service").replace("_", " ").title()
+
+
+def buka(service: str) -> None:
+    try:
+        module = importlib.import_module(f"{service}.main")
+        module.run()
+    except (KeyboardInterrupt, EOFError):
+        pass
+    except Exception as exc:
+        tui.gagal(f"{nama_tampil(service)} berhenti: {exc}")
+
+
+def main() -> None:
+    services = daftar_service()
+    tui.banner("P E S E N I N", "Sistem pemesanan take away kantin")
+
+    if not services:
+        tui.gagal("Tidak ada menu yang ditemukan.")
+        return
+
+    pilihan = [questionary.Choice(nama_tampil(s), value=s) for s in services]
+    pilihan += [questionary.Separator(), "Keluar"]
+
+    try:
+        while True:
+            service = tui.pilih("Mau buka apa?", pilihan)
+            if service in (None, "Keluar"):
+                break
+            buka(service)
+    except (KeyboardInterrupt, EOFError):
+        pass
+    tui.info("Sampai jumpa!")
+
 
 if __name__ == "__main__":
-    while True:
-        for i, v in enumerate(services, start=1):
-            print(f"{i}. {v}")
-        print("0. Keluar")
-
-        try:
-            choice = int(input("Pilih opsi services : "))
-        except ValueError:
-            print("Input harus angka. Pilih lagi")
-            continue
-
-        if choice == 0:
-            break
-        if not (0 < choice <= len(services)):
-            print("Tidak ada services tersebut. Pilih lagi")
-            continue
-
-        module = importlib.import_module(f"{services[choice - 1]}.main")
-        module.run()
+    main()

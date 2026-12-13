@@ -1,43 +1,44 @@
-"""Menu CLI auth_service: hanya set dan verify token."""
-import questionary
+"""Menu TUI auth_service: hanya set dan verify token."""
 from jwt import ExpiredSignatureError, InvalidTokenError
 
+import tui
 from .repository import TokenRepository
 from .service import AuthService
 
+JUDUL = "Kelola Token"
 MENU = ["Terbitkan token", "Verifikasi token", "Kembali"]
 
 
 def _terbitkan(service: AuthService) -> None:
-    user_id = questionary.text("User ID:").ask()
+    user_id = tui.tanya("User ID:")
     if user_id is None:
         return
     try:
         hasil = service.set({"user_id": user_id})
-        questionary.print(f"Token: {hasil['access_token']}", style="bold")
-        questionary.print(f"Berlaku selama {hasil['expires_in']} detik.")
+        tui.ok("Token berhasil diterbitkan.")
+        tui.info(f"Token   : {hasil['access_token']}")
+        tui.info(f"Berlaku : {hasil['expires_in']} detik")
     except ValueError as e:
-        questionary.print(f"Gagal: {e}", style="fg:red")
+        tui.gagal(f"Gagal: {e}")
 
 
 def _verifikasi(service: AuthService) -> None:
-    token = questionary.text("Token:").ask()
+    token = tui.tanya("Token:")
     if token is None:
         return
     try:
         claims = service.verify(token.strip())
-        questionary.print(f"Token valid. User ID: {claims['sub']}", style="fg:green")
+        tui.ok(f"Token valid. User ID: {claims['sub']}")
     except (ExpiredSignatureError, InvalidTokenError) as e:
-        questionary.print(f"Token tidak valid: {e}", style="fg:red")
+        tui.gagal(f"Token tidak valid: {e}")
 
 
 def run() -> None:
     service = AuthService(TokenRepository())
+    tui.banner(JUDUL, "Terbitkan dan verifikasi akses")
     try:
         while True:
-            pilih = questionary.select(
-                "PESENIN - Auth Service", choices=MENU
-            ).ask()
+            pilih = tui.pilih("Pilih aksi:", MENU)
             if pilih is None or pilih == "Kembali":
                 return
             if pilih == "Terbitkan token":
@@ -45,7 +46,7 @@ def run() -> None:
             elif pilih == "Verifikasi token":
                 _verifikasi(service)
     except (KeyboardInterrupt, EOFError):
-        print("\nSampai jumpa!")
+        pass
 
 
 if __name__ == "__main__":

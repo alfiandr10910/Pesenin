@@ -3,48 +3,62 @@ try:
 except ImportError:
     import service
 
+import tui
 
-def _input_int(pesan: str):
+JUDUL = "Pesanan"
+
+
+def _tanya_teks(prompt: str):
+    nilai = tui.tanya(prompt)
+    return None if nilai is None else nilai.strip()
+
+
+def _input_int(prompt: str):
+    nilai = _tanya_teks(prompt)
     try:
-        return int(input(pesan).strip())
-    except ValueError:
+        return int(nilai)
+    except (TypeError, ValueError):
         return None
 
 
 def show_menus(menus: list[dict]):
-    print("\n=== DAFTAR MENU ===")
+    tui.judul("Daftar Menu")
     if not menus:
-        print("(kosong)")
+        tui.info("Belum ada menu.")
         return
     for m in menus:
         mid = m.get("id_menu", m.get("id", "-"))
         nama = m.get("nama_menu", m.get("nama", "-"))
-        status = "Tersedia" if m.get("tersedia", True) and int(m.get("stok", 0)) > 0 else "Habis"
-        print(f"[{mid}] {nama} Rp{int(m.get('harga',0))} | {status}")
+        tersedia = m.get("tersedia", True) and int(m.get("stok", 0)) > 0
+        status = "Tersedia" if tersedia else "Habis"
+        tui.info(f"[{mid}] {nama} · Rp{int(m.get('harga', 0)):,} · {status}")
 
 
 def show_orders():
     orders = service.list_orders()
-    print("\n=== DAFTAR ORDER ===")
+    tui.judul("Daftar Order")
     if not orders:
-        print("Belum ada order.")
+        tui.info("Belum ada order.")
         return
     for o in orders:
-        print(
-            f"{o.get('nomor_pesanan', o.get('id_pesanan','-'))} | tenant:{o.get('id_tenant','-')} "
-            f"| nim:{o.get('nim','-')} | menu:{o.get('menu_id','-')} {o.get('nama_menu','')} "
-            f"x{o.get('qty',0)} | {o.get('status_pesanan','-')} | Rp{o.get('total_harga',0)}"
+        nomor = o.get("nomor_pesanan", o.get("id_pesanan", "-"))
+        tui.info(
+            f"{nomor} · tenant {o.get('id_tenant', '-')} · nim {o.get('nim', '-')} "
+            f"· {o.get('nama_menu', '')} x{o.get('qty', 0)} "
+            f"· {o.get('status_pesanan', '-')} · Rp{o.get('total_harga', 0):,}"
         )
 
 
 def buat_order(menus, tenants, mahasiswas):
     show_menus(menus)
-    id_tenant = input("ID tenant: ").strip()
-    nim = input("NIM: ").strip()
-    menu_id = _input_int("Menu ID: ")
-    qty = _input_int("Qty: ")
+    id_tenant = _tanya_teks("ID tenant:")
+    nim = _tanya_teks("NIM:")
+    if id_tenant is None or nim is None:
+        return
+    menu_id = _input_int("Menu ID:")
+    qty = _input_int("Qty:")
     if menu_id is None or qty is None:
-        print("Input angka tidak valid.")
+        tui.gagal("Input angka tidak valid.")
         return
     try:
         record = service.create_order(
@@ -53,12 +67,12 @@ def buat_order(menus, tenants, mahasiswas):
             tenants=tenants,
             mahasiswas=mahasiswas,
         )
-        print(
-            f"Order dibuat: {record['nomor_pesanan']} (tenant {record['id_tenant']}) "
-            f"total Rp{record['total_harga']}"
+        tui.ok(
+            f"Order {record['nomor_pesanan']} dibuat untuk tenant "
+            f"{record['id_tenant']} · total Rp{record['total_harga']:,}"
         )
     except Exception as e:
-        print(f"Gagal: {e}")
+        tui.gagal(f"Gagal: {e}")
 
 
 def run(menus=None, tenants=None, mahasiswas=None):
@@ -66,23 +80,21 @@ def run(menus=None, tenants=None, mahasiswas=None):
     menus = menus or []
     tenants = tenants or []
     mahasiswas = mahasiswas or []
-    while True:
-        print("\n=== ORDER SERVICE ===")
-        print("1. Lihat menu")
-        print("2. Buat order")
-        print("3. Lihat order")
-        print("0. Keluar")
-        pilih = input("Pilih: ").strip()
-        if pilih == "1":
-            show_menus(menus)
-        elif pilih == "2":
-            buat_order(menus, tenants, mahasiswas)
-        elif pilih == "3":
-            show_orders()
-        elif pilih == "0":
-            break
-        else:
-            print("Pilihan tidak dikenali.")
+    tui.banner(JUDUL, "Buat dan pantau pesanan")
+    aksi = ["Lihat menu", "Buat order", "Lihat order", "Kembali"]
+    try:
+        while True:
+            pilih = tui.pilih("Pilih aksi:", aksi)
+            if pilih is None or pilih == "Kembali":
+                break
+            if pilih == "Lihat menu":
+                show_menus(menus)
+            elif pilih == "Buat order":
+                buat_order(menus, tenants, mahasiswas)
+            elif pilih == "Lihat order":
+                show_orders()
+    except (KeyboardInterrupt, EOFError):
+        pass
 
 
 if __name__ == "__main__":
