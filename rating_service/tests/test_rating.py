@@ -1,153 +1,75 @@
-# Uji rating: berikan rating, persistensi
+# Uji rating: mahasiswa menilai per makanan (sub-order) setelah pesanan Selesai
 import pytest
-import os
-import json
-import tempfile
-import akses
-from rating_service.service import berikan_rating
-from rating_service.repository import load_rating, save_rating, find_rating_by_order_menu
-from rating_service.models import Rating
 
+import order_service.service as osvc
+import rating_service.repository as rrepo
+from rating_service.service import berikan_rating, ringkasan_rating
 
-class _AuthPalsu:
-    # Angkap token berisi role-nya sendiri selama pengujian
-    def verify(self, token):
-        return {"sub": token, "role": token}
+MHS = {"id": "U01", "role": "mahasiswa", "profile": {"nim": "123"}, "token": "mahasiswa"}
+TENANT = {"id": "KBA", "role": "tenant", "profile": {"nama_toko": "Kantin Bu Ani"},
+          "token": "tenant"}
+MENUS = [{"id": 1, "id_tenant": "KBA", "nama": "Nasi", "harga": 10000,
+          "stok": 5, "tersedia": True}]
+TENANTS = [{"id": "KBA"}]
+MHS_LIST = [{"nim": "123"}]
 
 
 @pytest.fixture(autouse=True)
-def _token_palsu(monkeypatch):
-    monkeypatch.setattr(akses, "_auth", lambda: _AuthPalsu())
+def _stok(monkeypatch):
+    monkeypatch.setattr(osvc, "_kurangi_stok", lambda items: None)
+    monkeypatch.setattr(osvc, "_kembalikan_stok", lambda items: None)
 
 
-def test_berikan_rating(monkeypatch):
-    """Test memberikan rating pada pesanan yang statusnya Selesai"""
-    # Hapus file jika ada
-    path = "data/rating.json"
-    if os.path.exists(path):
-        os.remove(path)
-
-    # Monkeypatch ORDERS_FILE ke file sementara
-    import order_service.repository as repo_mod
-    original_file = repo_mod.ORDERS_FILE
-
-    # Gunakan file sementara untuk orders
-    tmp = tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False)
-    tmp.write("[]")
-    tmp.close()
-    repo_mod.ORDERS_FILE = tmp.name
-
-    try:
-        from order_service.service import create_order, ubah_status
-        from menu_service.service import baca_menu
-
-        MHS = {"id": "U01", "role": "mahasiswa", "profile": {"nim": "123"}, "token": "mahasiswa"}
-        TENANT = {"id": "KBA", "role": "tenant", "profile": {"nama_toko": "Kantin Bu Ani"}, "token": "tenant"}
-
-        menus = baca_menu()
-
-        # Create order
-        order = create_order({"items": [{"menu_id": 1, "qty": 1}]}, MHS, menus, [TENANT], [{"nim": "123"}])
-        # Ubah status ke selesai
-        ubah_status(order["nomor_pesanan"], "selesai", TENANT)
-
-        # Beri rating
-        result = berikan_rating({
-            "id_pesanan": order["id_pesanan"],
-            "id_menu": 1,
-            "skor_rating": 5
-        }, MHS)
-
-        assert result["skor_rating"] == 5
-        assert result["id_pesanan"] == order["id_pesanan"]
-        assert result["nim"] == "123"
-
-        # Cek persistensi
-        assert os.path.exists(path)
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        assert len(data) == 1
-        assert data[0]["skor_rating"] == 5
-    finally:
-        repo_mod.ORDERS_FILE = original_file
+# Buat pesanan milik MHS lalu tandai Selesai
+def _pesanan_selesai() -> dict:
+    order = osvc.create_order({"items": [{"menu_id": 1, "qty": 1}]},
+                              MHS, MENUS, TENANTS, MHS_LIST)
+    osvc.ubah_status(order["nomor_pesanan"], "selesai", TENANT)
+    return order
 
 
-def test_rating_already_exists(monkeypatch):
-    """Test rating sudah ada tidak boleh duplicate"""
-    path = "data/rating.json"
-    if os.path.exists(path):
-        os.remove(path)
-
-    import order_service.repository as repo_mod
-    original_file = repo_mod.ORDERS_FILE
-    tmp = tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False)
-    tmp.write("[]")
-    tmp.close()
-    repo_mod.ORDERS_FILE = tmp.name
-
-    try:
-        from order_service.service import create_order, ubah_status
-        from menu_service.service import baca_menu
-
-        MHS = {"id": "U01", "role": "mahasiswa", "profile": {"nim": "123"}, "token": "mahasiswa"}
-        TENANT = {"id": "KBA", "role": "tenant", "profile": {"nama_toko": "Kantin Bu Ani"}, "token": "tenant"}
-
-        menus = baca_menu()
-
-        # Create order
-        order = create_order({"items": [{"menu_id": 1, "qty": 1}]}, MHS, menus, [TENANT], [{"nim": "123"}])
-        # Ubah status ke selesai
-        ubah_status(order["nomor_pesanan"], "selesai", TENANT)
-
-        # Beri rating pertama
-        berikan_rating({
-            "id_pesanan": order["id_pesanan"],
-            "id_menu": 1,
-            "skor_rating": 4
-        }, MHS)
-
-        # Coba beri rating lagi (harus error)
-        with pytest.raises(ValueError, match="Sudah memberikan rating"):
-            berikan_rating({
-                "id_pesanan": order["id_pesanan"],
-                "id_menu": 1,
-                "skor_rating": 3
-            }, MHS)
-    finally:
-        repo_mod.ORDERS_FILE = original_file
+def test_berikan_rating():
+    order = _pesanan_selesai()
+    result = berikan_rating(
+        {"id_pesanan": order["id_pesanan"], "id_menu": 1, "skor_rating": 5}, MHS)
+    assert result["skor_rating"] == 5
+    assert result["nim"] == "123"
+    assert result["id_pesanan"] == order["id_pesanan"]
+    assert len(rrepo.load_rating()) == 1
 
 
-def test_rating_belum_selesai(monkeypatch):
-    """Test rating gagal jika pesanan belum Selesai"""
-    path = "data/rating.json"
-    if os.path.exists(path):
-        os.remove(path)
+def test_rating_already_exists():
+    order = _pesanan_selesai()
+    berikan_rating({"id_pesanan": order["id_pesanan"], "id_menu": 1, "skor_rating": 4}, MHS)
+    with pytest.raises(ValueError, match="Sudah memberikan rating"):
+        berikan_rating(
+            {"id_pesanan": order["id_pesanan"], "id_menu": 1, "skor_rating": 3}, MHS)
 
-    import order_service.repository as repo_mod
-    original_file = repo_mod.ORDERS_FILE
-    tmp = tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False)
-    tmp.write("[]")
-    tmp.close()
-    repo_mod.ORDERS_FILE = tmp.name
 
-    try:
-        from order_service.service import create_order
-        from menu_service.service import baca_menu
+def test_rating_belum_selesai():
+    order = osvc.create_order({"items": [{"menu_id": 1, "qty": 1}]},
+                              MHS, MENUS, TENANTS, MHS_LIST)
+    with pytest.raises(ValueError, match="Selesai"):
+        berikan_rating(
+            {"id_pesanan": order["id_pesanan"], "id_menu": 1, "skor_rating": 5}, MHS)
 
-        MHS = {"id": "U01", "role": "mahasiswa", "profile": {"nim": "123"}, "token": "mahasiswa"}
-        menus = baca_menu()
 
-        # Create order (status awal adalah "disiapkan")
-        order = create_order({"items": [{"menu_id": 1, "qty": 1}]}, MHS, menus, [{"id": "KBA", "role": "tenant", "profile": {"nama_toko": "Kantin Bu Ani"}, "token": "tenant"}], [{"nim": "123"}])
+def test_rating_menu_bukan_bagian_pesanan():
+    order = _pesanan_selesai()
+    with pytest.raises(ValueError, match="tidak ada di pesanan"):
+        berikan_rating(
+            {"id_pesanan": order["id_pesanan"], "id_menu": 999, "skor_rating": 5}, MHS)
 
-        # Coba rating (harus error karena belum selesai)
-        berikan_rating({
-            "id_pesanan": order["id_pesanan"],
-            "id_menu": 1,
-            "skor_rating": 5
-        }, MHS)
-        assert False, "harus raise ValueError"
-    except ValueError as e:
-        assert "Selesai" in str(e)
-    finally:
-        repo_mod.ORDERS_FILE = original_file
+
+def test_ringkasan_rating():
+    rrepo.save_rating([
+        {"id_rating": "r1", "id_pesanan": "KBA-01", "nim": "123", "id_menu": 1, "skor_rating": 5},
+        {"id_rating": "r2", "id_pesanan": "KBA-02", "nim": "123", "id_menu": 1, "skor_rating": 4},
+        {"id_rating": "r3", "id_pesanan": "KBA-03", "nim": "123", "id_menu": 1, "skor_rating": 5},
+        {"id_rating": "r4", "id_pesanan": "KBA-04", "nim": "123", "id_menu": 2, "skor_rating": 3},
+    ])
+    r = ringkasan_rating(1)
+    assert r["total"] == 3
+    assert r["count"] == {1: 0, 2: 0, 3: 0, 4: 1, 5: 2}
+    assert r["rata_rata"] == 4.67
+    assert ringkasan_rating(99)["total"] == 0

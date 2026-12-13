@@ -5,6 +5,8 @@ from .models import LABELS, ROLE_FIELDS, Role
 from .service import user_service_default
 
 JUDUL = "Profil Saya"
+KATEGORI = "Profil & Akun"
+PERAN = ("mahasiswa", "tenant")
 
 FORM_MAHASISWA = [
     ("nim", "NIM"),
@@ -23,7 +25,7 @@ FORM_TENANT = [
 
 # Tampilkan detail satu user
 def tampilkan_user(user: dict) -> None:
-    tui.judul(f"Profil · {user['role']}")
+    tui.judul(f"Profil - {user['role']}")
     tui.info(f"Email : {user['email']}")
     for key, value in user["profile"].items():
         tui.info(f"{key.replace('_', ' ').title():<14}: {value}")
@@ -70,7 +72,11 @@ def ubah_profil(service, actor: dict) -> None:
 
 # Tampilkan menu profil lalu jalankan pilihan
 def menu(service, actor: dict) -> bool:
-    pilih = tui.pilih("Pilih aksi:", ["Lihat profil saya", "Ubah profil saya", "Kembali"])
+    pilih = tui.pilih("Profil - pilih aksi:", [
+        tui.opsi("Lihat profil saya", "data akunmu"),
+        tui.opsi("Ubah profil saya", "perbarui data akun"),
+        tui.opsi("Kembali"),
+    ])
     if pilih is None or pilih == "Kembali":
         return False
     if pilih == "Lihat profil saya":

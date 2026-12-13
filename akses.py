@@ -28,8 +28,12 @@ def butuh_login(sesi: dict | None) -> dict:
 
 
 # Pastikan role di token sesuai; role selalu dari token, bukan dari sesi
-def butuh_role(sesi: dict | None, role: str) -> dict:
+def butuh_role(sesi: dict | None, role: str | list[str]) -> dict:
     klaim = _klaim(sesi)
-    if klaim.get("role") != role:
+    actor_role = klaim.get("role")
+    if isinstance(role, list):
+        if actor_role not in role:
+            raise PermissionError(f"Aksi ini hanya untuk {role}")
+    elif actor_role != role:
         raise PermissionError(f"Aksi ini hanya untuk {role}")
     return klaim

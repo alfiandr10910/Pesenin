@@ -12,7 +12,7 @@ from user_service.service import user_service_default
 BASE_DIR = Path(__file__).parent
 services_pattern = re.compile(r"^.+_service$")
 
-SERVIS = ("menu_service", "order_service", "user_service")
+SERVIS = ("menu_service", "order_service", "user_service", "cart_service", "rating_service", "ulasan_service")
 FORM = {
     "mahasiswa": [("nim", "NIM"), ("nama_lengkap", "Nama lengkap"),
                   ("nomor_telepon", "Nomor telepon")],
@@ -31,21 +31,44 @@ def daftar_service() -> list[str]:
     )
 
 
-# Ambil judul tampilan dari service
-def nama_tampil(service: str) -> str:
+# Metadata tampilan service dari modulnya; fallback bila tidak dideklarasikan
+def metadata(service: str) -> dict:
+    module = None
     try:
         module = importlib.import_module(f"{service}.main")
-        judul = getattr(module, "JUDUL", None)
-        if judul:
-            return judul
     except Exception:
         pass
-    return service.removesuffix("_service").replace("_", " ").title()
+    default = service.removesuffix("_service").replace("_", " ").title()
+    return {
+        "judul": getattr(module, "JUDUL", None) or default,
+        "kategori": getattr(module, "KATEGORI", "Lainnya"),
+        "peran": getattr(module, "PERAN", None),
+    }
+
+
+# Ambil judul tampilan dari service
+def nama_tampil(service: str) -> str:
+    return metadata(service)["judul"]
+
+
+# Susun pilihan layanan: disaring sesuai role, dikelompokkan per kategori
+def pilihan_service(role: str) -> list:
+    meta = [(s, metadata(s)) for s in daftar_service()]
+    boleh = [(s, m) for s, m in meta if m["peran"] is None or role in m["peran"]]
+    pilihan = []
+    for kategori in sorted({m["kategori"] for _, m in boleh}):
+        pilihan.append(questionary.Separator(f"{kategori}"))
+        pilihan += [questionary.Choice(m["judul"], value=s)
+                    for s, m in boleh if m["kategori"] == kategori]
+    return pilihan
 
 
 # Daftarkan akun mahasiswa atau tenant
 def daftar(service) -> None:
-    role = tui.pilih("Daftar sebagai:", ["Mahasiswa", "Tenant"])
+    role = tui.pilih("Daftar sebagai:", [
+        tui.opsi("Mahasiswa", "pembeli, pakai NIM"),
+        tui.opsi("Tenant", "penjual, punya toko"),
+    ])
     if role is None:
         return
     role = role.lower()
@@ -102,15 +125,14 @@ def buka(service: str, sesi: dict) -> None:
 
 # Tampilkan menu service setelah login
 def sesi(sesi: dict) -> None:
-    services = daftar_service()
-    if not services:
-        tui.gagal("Tidak ada menu yang ditemukan.")
+    pilihan = pilihan_service(sesi.get("role", ""))
+    if not pilihan:
+        tui.gagal("Tidak ada menu yang tersedia untuk akun ini.")
         return
-    pilihan = [questionary.Choice(nama_tampil(s), value=s) for s in services]
     pilihan += [questionary.Separator(), "Logout"]
     try:
         while True:
-            service = tui.pilih("Mau buka apa?", pilihan)
+            service = tui.pilih("Pilih layanan:", pilihan)
             if service in (None, "Logout"):
                 return
             try:
@@ -126,12 +148,12 @@ def sesi(sesi: dict) -> None:
 def main() -> None:
     service = user_service_default()
     tui.banner("P E S E N I N", "Sistem pemesanan take away kantin")
-    pilihan = [questionary.Choice("Login", value="login"),
-               questionary.Choice("Daftar", value="daftar"),
+    pilihan = [tui.opsi("Login", "masuk ke akun", value="login"),
+               tui.opsi("Daftar", "buat akun baru", value="daftar"),
                questionary.Separator(), "Keluar"]
     try:
         while True:
-            aksi = tui.pilih("Selamat datang", pilihan)
+            aksi = tui.pilih("Selamat datang - pilih aksi:", pilihan)
             if aksi in (None, "Keluar"):
                 break
             if aksi == "daftar":

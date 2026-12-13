@@ -1,51 +1,36 @@
+from akses import butuh_role
 from .models import Ulasan
 from . import repository
-from akses import butuh_login, butuh_role
 
 
-# Memverifikasi login aktor
-def butuh_login(actor: dict):
-    from akses import butuh_login
-    butuh_login(actor)
+# Kode tenant yang pernah diorder mahasiswa ini (dipakai sebagai syarat ulasan)
+def tenant_pernah_order(actor: dict) -> list[str]:
+    from order_service.service import list_orders
+    return sorted({o.get("id_tenant") for o in list_orders(actor) if o.get("id_tenant")})
 
 
-# Memverifikasi role aktor
-def butuh_role(actor: dict, role: str):
-    from akses import butuh_role
-    butuh_role(actor, role)
-
-
-# Membuat ulasan restoran (hanya untuk mahasiswa yang pernah order min 1 makanan dari tenant terkiti)
+# Membuat ulasan restoran: hanya mahasiswa, dan hanya untuk tenant yang pernah ia order
 def buat_ulasan(data: dict, actor: dict) -> dict:
     butuh_role(actor, "mahasiswa")
     nim = str(actor.get("profile", {}).get("nim", "")).strip()
     id_tenant = str(data.get("id_tenant", "")).strip()
     komentar = str(data.get("komentar", "")).strip()
 
+    if not id_tenant:
+        raise ValueError("Kode tenant wajib diisi")
     if not komentar:
         raise ValueError("Komentar ulasan wajib diisi")
+    if id_tenant not in tenant_pernah_order(actor):
+        raise ValueError("Harus pernah order dari tenant ini sebelum memberi ulasan")
 
-    # Cek pernah order minimal 1 makanan dari tenant ini
-    from order_service.service import list_orders
-    orders = list_orders(actor)
-    pernah_order = False
-    for o in orders:
-        if o.get("id_tenant") == id_tenant and o.get("nim") == nim:
-            pernah_order = True
-            break
+    ulasan = Ulasan(id_tenant=id_tenant, nim=nim, komentar=komentar).model_dump()
+    semua = repository.load_ulasan()
+    semua.append(ulasan)
+    repository.save_ulasan(semua)
+    return ulasan
 
-    if not pernah_order:
-        raise ValueError("Harus pernah setidaknya order 1 makanan dari tenant terkiti")
 
-    ulasan_baru = Ulasan(
-        id_tenant=id_tenant,
-        nim=nim,
-        komentar=komentar,
-    )
-    record = ulasan_baru.model_dump()
-
-    ulasan_lama = repository.load_ulasan()
-    ulasan_lama.append(record)
-    repository.save_ulasan(ulasan_lama)
-
-    return record
+# Daftar ulasan, bisa disaring per tenant
+def daftar_ulasan(id_tenant: str | None = None) -> list[dict]:
+    ulasans = repository.load_ulasan()
+    return [u for u in ulasans if id_tenant is None or u.get("id_tenant") == id_tenant]

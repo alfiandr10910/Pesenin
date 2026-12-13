@@ -1,35 +1,42 @@
+from akses import butuh_login, butuh_role
 from .models import Keranjang, KeranjangItem
 from . import repository
 
 
-# Membuat keranjang belanja baru untuk mahasiswa
+# Tambah item ke keranjang: buat baru atau gabung jika keranjang sudah ada
 def buat_keranjang(data: dict, actor: dict) -> dict:
     butuh_role(actor, "mahasiswa")
     nim = str(actor.get("profile", {}).get("nim", "")).strip()
     if not nim:
         raise ValueError("NIM mahasiswa tidak ditemukan")
 
-    existing = repository.find_keranjang(nim)
-    if existing:
-        raise ValueError("Sudah ada keranjang untuk NIM ini")
-
     items = data.get("items", [])
     if not items:
         raise ValueError("Keranjang harus memiliki setidaknya 1 item")
-
     try:
-        parsed_items = [KeranjangItem(**item) for item in items]
-    except Exception as e:
-        raise ValueError(f"Format item keranjang salah: {e}")
-
-    total = sum(item.harga * item.qty for item in parsed_items)
-    keranjang = Keranjang(nim=nim, items=parsed_items, total_harga=total)
-    record = keranjang.model_dump()
+        baru = [KeranjangItem(**item) for item in items]
+    except Exception as exc:
+        raise ValueError(f"Format item keranjang salah: {exc}")
 
     keranjangs = repository.load_keranjang()
-    keranjangs.append(record)
-    repository.save_keranjang(keranjangs)
+    existing = next((k for k in keranjangs if k.get("nim") == nim), None)
+    if existing is None:
+        total = sum(i.harga * i.qty for i in baru)
+        record = Keranjang(nim=nim, items=baru, total_harga=total).model_dump()
+        keranjangs.append(record)
+    else:
+        gabung = {int(i["menu_id"]): dict(i) for i in existing.get("items", [])}
+        for i in baru:
+            if i.menu_id in gabung:
+                gabung[i.menu_id]["qty"] += i.qty
+            else:
+                gabung[i.menu_id] = i.model_dump()
+        existing["items"] = list(gabung.values())
+        existing["total_harga"] = sum(
+            int(i.get("harga", 0)) * int(i.get("qty", 0)) for i in existing["items"])
+        record = existing
 
+    repository.save_keranjang(keranjangs)
     return record
 
 
@@ -43,61 +50,21 @@ def tampilkan_keranjang(actor: dict) -> list[dict]:
     return [keranjang]
 
 
-# Mengirim item keranjang ke pesanan (tidak mengurangi stok)
-def kirim_ke_pesanan(nim: str, actor: dict) -> dict:
+# Mengirim isi keranjang menjadi pesanan; stok dikurangi oleh order_service
+def kirim_ke_pesanan(actor: dict) -> dict:
     butuh_role(actor, "mahasiswa")
+    nim = str(actor.get("profile", {}).get("nim", "")).strip()
     keranjang = repository.find_keranjang(nim)
-    if keranjang is None:
+    if not keranjang or not keranjang.get("items"):
         raise ValueError("Keranjang kosong, tambah menu dulu")
 
-    from order_service.service import ubah_status, STATUS_VALID
-    from order_service.models import Order, OrderItem
+    from order_service.service import create_order
+    items = [{"menu_id": int(i["menu_id"]), "qty": int(i["qty"])}
+             for i in keranjang["items"]]
+    record = create_order({"items": items}, actor)
 
-    menus, tenants, mahasiswas = [], [], []
-    try:
-        from menu_service.service import baca_menu
-        menus = baca_menu()
-    except Exception:
-        pass
-    try:
-        from user_service.service import user_service_default
-        users = user_service_default().list_users()
-        mahasiswas = [u for u in users if u.get("role") == "mahasiswa"]
-        tenants = [u for u in users if u.get("role") == "tenant"]
-    except Exception:
-        pass
-
-    from order_service.service import _kurangi_stok, _kembalikan_stok, _gabung_items
-
-    items, id_tenant = _gabung_items(
-        {"items": [{"menu_id": i.menu_id, "qty": i.qty} for i in keranjang["items"]]},
-        menus,
-        tenants,
-    )
-
-    # Catatan: keranjang tidak mengurangi stok, hanya transfer ke pesanan
-    # stok tetap dikurangi saat create_order di order_service
-
-    order = Order(
-        id_pesanan="",
-        nomor_pesanan="",
-        id_tenant=id_tenant,
-        nim=nim,
-        items=items,
-        status_pesanan="disiapkan",
-        total_harga=keranjang["total_harga"],
-    )
-    record = order.model_dump()
-    record["waktu"] = __import__('datetime').datetime.now().isoformat(timespec="seconds")
-
-    orders_repo = __import__('order_service.repository')
-    orders = orders_repo.load_orders()
-    orders.append(record)
-    orders_repo.save_orders(orders)
-
-    # Kosongkan keranjang setelah dikirim
+    # Kosongkan keranjang setelah berhasil dikirim
     keranjangs = repository.load_keranjang()
-    keranjang_baru = {**keranjang, "items": [], "total_harga": 0}
     for k in keranjangs:
         if k.get("nim") == nim:
             k["items"] = []
@@ -105,15 +72,3 @@ def kirim_ke_pesanan(nim: str, actor: dict) -> dict:
     repository.save_keranjang(keranjangs)
 
     return record
-
-
-# Memverifikasi login aktor
-def butuh_login(actor: dict):
-    from akses import butuh_login
-    butuh_login(actor)
-
-
-# Memverifikasi role aktor
-def butuh_role(actor: dict, role: str):
-    from akses import butuh_role
-    butuh_role(actor, role)

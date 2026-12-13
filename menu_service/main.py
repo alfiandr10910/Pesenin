@@ -3,9 +3,30 @@ from akses import butuh_login
 from . import service
 
 JUDUL = "Menu Makanan"
+KATEGORI = "Menu"
+PERAN = ("mahasiswa", "tenant")
 
-AKSI_TENANT = ["Lihat menu saya", "Tambah menu", "Edit menu", "Detail menu", "Kembali"]
-AKSI_MAHASISWA = ["Lihat semua menu", "Cari menu", "Filter kategori", "Detail menu", "Kembali"]
+
+# Susun pilihan aksi menu sesuai role dan ketersediaan menu
+def _aksi(tenant: bool, ada_menu: bool):
+    if tenant:
+        return [
+            tui.opsi("Lihat menu saya", "menu milik tokomu"),
+            tui.opsi("Tambah menu", "buat menu baru"),
+            tui.opsi("Edit menu", "ubah menu sendiri", aktif=ada_menu,
+                     alasan="belum ada menu"),
+            tui.opsi("Detail menu", "lihat detail + rating", aktif=ada_menu,
+                     alasan="belum ada menu"),
+            tui.opsi("Kembali"),
+        ]
+    return [
+        tui.opsi("Lihat semua menu", "semua tenant"),
+        tui.opsi("Cari menu", "cari berdasarkan nama"),
+        tui.opsi("Filter kategori", "saring per kategori"),
+        tui.opsi("Detail menu", "lihat detail + rating", aktif=ada_menu,
+                 alasan="belum ada menu"),
+        tui.opsi("Kembali"),
+    ]
 
 
 # Minta input teks lalu rapikan spasinya
@@ -31,11 +52,12 @@ def tampilkan(menus: list[dict]) -> None:
         return
     for m in menus:
         status = "Tersedia" if m.get("tersedia") else "Habis"
-        tui.info(f"[{m['id']}] {m['nama']} · Rp{m['harga']:,} · {status}")
+        tui.info(f"[{m['id']}] {m['nama']} - Rp{m['harga']:,} - {status}")
 
 
 # Tampilkan detail satu menu
 def tampilkan_detail(menu: dict) -> None:
+    from rating_service.service import ringkasan_rating
     tui.judul("Detail Menu")
     tui.info(f"Nama      : {menu['nama']}")
     tui.info(f"Kategori  : {menu['kategori']}")
@@ -43,6 +65,13 @@ def tampilkan_detail(menu: dict) -> None:
     tui.info(f"Stok      : {menu['stok']}")
     tui.info(f"Deskripsi : {menu['deskripsi']}")
     tui.info(f"Status    : {'Tersedia' if menu['tersedia'] else 'Habis'}")
+    r = ringkasan_rating(menu["id"])
+    if r["total"]:
+        c = r["count"]
+        tui.info(f"Rating    : {r['rata_rata']}/5 dari {r['total']} rating "
+                 f"(1:{c[1]} 2:{c[2]} 3:{c[3]} 4:{c[4]} 5:{c[5]})")
+    else:
+        tui.info("Rating    : belum ada")
 
 
 # Cari menu miliknya untuk aktor tenant
@@ -137,13 +166,13 @@ def _tenant_filter(actor: dict) -> str | None:
 # Tampilkan menu sesuai role lalu jalankan pilihan
 def run(actor: dict | None = None) -> None:
     butuh_login(actor)
-    service.menu_untuk(actor)
     tui.banner(JUDUL, "Kelola dan lihat daftar menu")
     tenant = actor["role"] == "tenant"
-    aksi = AKSI_TENANT if tenant else AKSI_MAHASISWA
     try:
         while True:
-            pilih = tui.pilih("Pilih aksi:", aksi)
+            menus = service.menu_untuk(actor)
+            pilih = tui.pilih("Menu Makanan - pilih aksi:",
+                              _aksi(tenant, bool(menus)))
             if pilih is None or pilih == "Kembali":
                 return
             if pilih == "Lihat menu saya":
