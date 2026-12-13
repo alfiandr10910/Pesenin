@@ -1,6 +1,8 @@
 import json
 import os
 
+from akses import butuh_login, butuh_role
+
 # Lokasi file JSON
 DATA_FILE = os.path.join(
     os.path.dirname(__file__),
@@ -10,226 +12,143 @@ DATA_FILE = os.path.join(
 )
 
 
-# Membaca data menu
 # Baca data menu dari file
-def baca_menu():
+def baca_menu() -> list[dict]:
+    if not os.path.exists(DATA_FILE):
+        return []
     with open(DATA_FILE, "r", encoding="utf-8") as file:
         return json.load(file)
 
 
-# Menyimpan data menu
 # Simpan data menu ke file
-def simpan_menu(data):
+def simpan_menu(data: list[dict]) -> None:
+    os.makedirs(os.path.dirname(DATA_FILE), exist_ok=True)
     with open(DATA_FILE, "w", encoding="utf-8") as file:
         json.dump(data, file, indent=4, ensure_ascii=False)
 
 
-# Menampilkan semua menu
-# Tampilkan semua menu
-def tampilkan_menu():
+# Ambil daftar menu, bisa disaring per tenant
+def daftar_menu(id_tenant: str | None = None) -> list[dict]:
     menus = baca_menu()
+    if id_tenant is not None:
+        menus = [m for m in menus if m.get("id_tenant") == id_tenant]
+    return menus
 
-    print("\n=== DAFTAR MENU PESENIN ===")
 
-    for menu in menus:
-        print(f"ID       : {menu['id']}")
-        print(f"Nama     : {menu['nama']}")
-        print(f"Kategori : {menu['kategori']}")
-        print(f"Harga    : Rp{menu['harga']}")
-        print(f"Stok     : {menu['stok']}")
-        print(f"Status   : {'Tersedia' if menu['tersedia'] else 'Tidak Tersedia'}")
-        print("---------------------------")
-        
+# Cari menu berdasarkan nama, bisa disaring per tenant
+def cari_menu(nama: str, id_tenant: str | None = None) -> list[dict]:
+    return [
+        m for m in daftar_menu(id_tenant)
+        if nama.lower() in str(m.get("nama", "")).lower()
+    ]
 
-# Menambahkan menu baru
-# Tambahkan menu baru
-def tambah_menu(nama, kategori, harga, deskripsi, stok):
-    if not nama.strip():
-        print("Nama produk tidak boleh kosong!")
-        return
 
-    if harga <= 0:
-        print("Harga harus lebih dari 0!")
-        return
+# Ambil menu dalam satu kategori, bisa disaring per tenant
+def filter_kategori(kategori: str, id_tenant: str | None = None) -> list[dict]:
+    return [
+        m for m in daftar_menu(id_tenant)
+        if str(m.get("kategori", "")).lower() == kategori.lower()
+    ]
 
-    if stok < 0:
-        print("Stok tidak boleh negatif!")
-        return
 
-    if not kategori.strip():
-        print("Kategori tidak boleh kosong!")
-        return
+# Ambil detail satu menu
+def detail_menu(id_menu: int) -> dict:
+    for menu in baca_menu():
+        if menu["id"] == id_menu:
+            return menu
+    raise ValueError("Menu tidak ditemukan")
 
-    menus = baca_menu()
 
-    menu_baru = {
-        "id": max([menu["id"] for menu in menus], default=0) + 1,
+# Periksa isian menu, kembalikan error per field
+def periksa_menu(data: dict, lama: dict | None = None) -> dict:
+    isi = {**(lama or {}), **data}
+    errors = {}
+    for key, label in (("nama", "Nama"), ("kategori", "Kategori"),
+                       ("deskripsi", "Deskripsi")):
+        if not str(isi.get(key, "")).strip():
+            errors[key] = f"{label} tidak boleh kosong"
+    try:
+        if int(isi.get("harga")) <= 0:
+            errors["harga"] = "Harga harus lebih dari 0"
+    except (TypeError, ValueError):
+        errors["harga"] = "Harga harus angka"
+    try:
+        if int(isi.get("stok")) < 0:
+            errors["stok"] = "Stok tidak boleh negatif"
+    except (TypeError, ValueError):
+        errors["stok"] = "Stok harus angka"
+    return errors
+
+
+# Validasi isian menu lalu kembalikan data bersih
+def _validasi(data: dict, lama: dict | None = None) -> dict:
+    errors = periksa_menu(data, lama)
+    if errors:
+        raise ValueError(next(iter(errors.values())))
+    isi = {**(lama or {}), **data}
+    nama = str(isi.get("nama", "")).strip()
+    kategori = str(isi.get("kategori", "")).strip()
+    deskripsi = str(isi.get("deskripsi", "")).strip()
+    harga = int(isi.get("harga", 0))
+    stok = int(isi.get("stok", 0))
+
+    return {
         "nama": nama,
         "kategori": kategori,
-        "harga": harga,
         "deskripsi": deskripsi,
+        "harga": harga,
         "stok": stok,
-        "tersedia": stok > 0
+        "tersedia": bool(isi.get("tersedia", stok > 0)) and stok > 0,
     }
 
-    menus.append(menu_baru)
+
+# Ambil menu milik tenant, tolak jika bukan pemiliknya
+def _milik_tenant(id_menu: int, actor: dict) -> tuple[list[dict], dict]:
+    menus = baca_menu()
+    for menu in menus:
+        if menu["id"] == id_menu:
+            if menu.get("id_tenant") != actor["id"]:
+                raise PermissionError("Menu ini bukan milik tenant Anda")
+            return menus, menu
+    raise ValueError("Menu tidak ditemukan")
+
+
+# Tambahkan menu baru milik tenant yang login
+def tambah_menu(data: dict, actor: dict) -> dict:
+    butuh_role(actor, "tenant")
+    isi = _validasi(data)
+    menus = baca_menu()
+    menu = {
+        "id": max([m["id"] for m in menus], default=0) + 1,
+        "id_tenant": actor["id"],
+        **isi,
+    }
+    menus.append(menu)
     simpan_menu(menus)
-
-    print(f"Menu {nama} berhasil ditambahkan!")
-
-
-# Mencari menu berdasarkan nama
-# Cari menu berdasarkan nama
-def cari_menu(nama):
-    menus = baca_menu()
-
-    hasil = [
-        menu for menu in menus
-        if nama.lower() in menu["nama"].lower()
-    ]
-
-    if hasil:
-        print("\n=== HASIL PENCARIAN ===")
-        for menu in hasil:
-            print(f"ID: {menu['id']}")
-            print(f"Nama: {menu['nama']}")
-            print(f"Harga: Rp{menu['harga']}")
-            print("----------------------")
-    else:
-        print("Menu tidak ditemukan.")
+    return menu
 
 
-# Menampilkan produk berdasarkan kategori
-# Tampilkan menu dalam satu kategori
-def filter_kategori(kategori):
-    menus = baca_menu()
-
-    hasil = [
-        menu for menu in menus
-        if menu["kategori"].lower() == kategori.lower()
-    ]
-
-    if hasil:
-        print(f"\n=== PRODUK KATEGORI {kategori.upper()} ===")
-
-        for menu in hasil:
-            print(f"ID       : {menu['id']}")
-            print(f"Nama     : {menu['nama']}")
-            print(f"Harga    : Rp{menu['harga']}")
-            print(f"Stok     : {menu['stok']}")
-            print("---------------------------")
-    else:
-        print("Produk dalam kategori tersebut tidak ditemukan.")
+# Ubah menu milik tenant yang login
+def edit_menu(id_menu: int, data: dict, actor: dict) -> dict:
+    butuh_role(actor, "tenant")
+    menus, menu = _milik_tenant(id_menu, actor)
+    menu.update(_validasi(data, menu))
+    simpan_menu(menus)
+    return menu
 
 
-# Mengedit informasi menu
-# Ubah data menu berdasarkan ID
-def edit_menu(id_menu, nama, kategori, harga, deskripsi):
-    if not nama.strip():
-        print("Nama produk tidak boleh kosong!")
-        return
-
-    if not deskripsi.strip():
-        print("Deskripsi produk tidak boleh kosong!")
-        return
-
-    if harga <= 0:
-        print("Harga harus lebih dari 0!")
-        return
-
-    if not kategori.strip():
-        print("Kategori tidak boleh kosong!")
-        return
-
-    menus = baca_menu()
-
-    for menu in menus:
-        if menu["id"] == id_menu:
-            menu["nama"] = nama
-            menu["kategori"] = kategori
-            menu["harga"] = harga
-            menu["deskripsi"] = deskripsi
-
-            simpan_menu(menus)
-            print("Menu berhasil diperbarui!")
-            return
-
-    print("Menu tidak ditemukan.")
+# Hapus menu milik tenant yang login
+def hapus_menu(id_menu: int, actor: dict) -> dict:
+    butuh_role(actor, "tenant")
+    menus, menu = _milik_tenant(id_menu, actor)
+    menus.remove(menu)
+    simpan_menu(menus)
+    return menu
 
 
-# Menghapus menu
-# Hapus menu berdasarkan ID
-def hapus_menu(id_menu):
-    menus = baca_menu()
-
-    for menu in menus:
-        if menu["id"] == id_menu:
-            menus.remove(menu)
-            simpan_menu(menus)
-            print("Menu berhasil dihapus!")
-            return
-
-    print("Menu tidak ditemukan.")
-    
-
-# Memperbarui stok produk
-# Perbarui stok menu
-def update_stok(id_menu, stok_baru):
-    menus = baca_menu()
-
-    for menu in menus:
-        if menu["id"] == id_menu:
-            if stok_baru < 0:
-                print("Stok tidak boleh negatif!")
-                return
-
-            menu["stok"] = stok_baru
-            menu["tersedia"] = stok_baru > 0
-
-            simpan_menu(menus)
-
-            print("Stok produk berhasil diperbarui!")
-            return
-
-    print("Produk tidak ditemukan.")
-    
-    
-# Menampilkan detail produk
-# Tampilkan detail satu menu
-def detail_menu(id_menu):
-    menus = baca_menu()
-
-    for menu in menus:
-        if menu["id"] == id_menu:
-            print("\n=== DETAIL PRODUK ===")
-            print(f"ID          : {menu['id']}")
-            print(f"Nama        : {menu['nama']}")
-            print(f"Kategori    : {menu['kategori']}")
-            print(f"Harga       : Rp{menu['harga']}")
-            print(f"Deskripsi   : {menu['deskripsi']}")
-            print(f"Stok        : {menu['stok']}")
-            print(f"Ketersediaan: {'Tersedia' if menu['tersedia'] else 'Tidak Tersedia'}")
-            print("---------------------------")
-            return
-
-    print("Produk tidak ditemukan.")
-
-
-# Memperbarui status ketersediaan produk
-# Ubah status ketersediaan menu
-def update_ketersediaan(id_menu, tersedia):
-    menus = baca_menu()
-
-    for menu in menus:
-        if menu["id"] == id_menu:
-            if tersedia and menu["stok"] <= 0:
-                print("Produk tidak bisa tersedia karena stok habis!")
-                return
-
-            menu["tersedia"] = tersedia
-            simpan_menu(menus)
-
-            print("Status ketersediaan berhasil diperbarui!")
-            return
-
-    print("Produk tidak ditemukan.")
+# Menu yang boleh dilihat sesuai role aktor
+def menu_untuk(actor: dict | None, id_tenant: str | None = None) -> list[dict]:
+    butuh_login(actor)
+    if actor["role"] == "tenant":
+        return daftar_menu(actor["id"])
+    return daftar_menu(id_tenant)

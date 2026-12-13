@@ -1,16 +1,22 @@
 # Pesenin
 
-Sistem take away untuk mengurangi antrean lama di kantin kampus. Saat ini
-bentuknya aplikasi CLI dengan tampilan TUI, jadi semua navigasi pakai panah.
+Sistem take away untuk mengurangi antrean lama di kantin kampus. Bentuknya
+aplikasi CLI dengan tampilan TUI, jadi semua navigasi pakai panah.
 
 ## Isi repo
 
-- `main.py` - menu utama untuk membuka service.
+Semua service jalan dalam satu proses Python, tanpa server dan tanpa database;
+data disimpan sebagai JSON. Service yang butuh data service lain memanggil
+kontrak `service.py` miliknya.
+
+- `main.py` - login, daftar, dan menu utama.
 - `tui.py` - komponen tampilan bersama (banner, warna, prompt).
-- `auth_service/` - terbitkan dan verifikasi token JWT.
-- `user_service/` - registrasi, lihat, ubah, dan hapus profil mahasiswa/tenant.
-- `order_service/` - lihat menu dan buat pesanan.
-- `architecture.md` - penjelasan lengkap pembagian layer dan batas tiap service.
+- `akses.py` - penjaga login dan role.
+- `user_service/` - akun, login, dan profil mahasiswa/tenant.
+- `menu_service/` - kelola daftar menu kantin.
+- `order_service/` - pesan makanan dan kelola status pesanan.
+- `auth_service/` - infrastruktur token, tidak tampil di menu utama.
+- `architecture.md` - catatan teknis untuk pengembang.
 
 ## Menyiapkan
 
@@ -22,64 +28,54 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Kalau `venv/` sudah ada, cukup aktifkan saja.
-
 ## Menjalankan
-
-Dari folder root proyek:
 
 ```bash
 python main.py
 ```
 
-Menu utama akan menampilkan daftar service yang ditemukan otomatis dari folder
-`*_service`. Pilih dengan panah atas/bawah lalu Enter. Pilih `Keluar` atau tekan
-Ctrl+C untuk berhenti.
+Pilih `Login` atau `Daftar`. Setelah login, menu yang muncul tergantung role:
+mahasiswa bisa memesan makanan, tenant bisa mengelola menu dan pesanan masuk.
 
-Service juga bisa dijalankan sendiri lewat modul, misalnya:
+## Cara pakai
 
-```bash
-python -m auth_service.main
-python -m user_service.main
-python -m order_service.main
-```
+### Akun
 
-## Cara pakai tiap service
+- Daftar sebagai mahasiswa: NIM (7 digit), nama lengkap, nomor telepon, email,
+  dan password minimal 6 karakter.
+- Daftar sebagai tenant: nama toko, nama pemilik, nomor kontak, deskripsi toko,
+  email, dan password.
+- Login memakai email dan password.
+- Kalau ada isian yang salah, hanya kolom itu yang ditanya ulang; tidak perlu
+  mengisi ulang semuanya. Membatalkan pengisian akan dikonfirmasi dulu.
+- `Profil Saya` hanya menampilkan dan mengubah profil akun yang sedang login.
 
-### Auth Service
+### Kode tenant
 
-- `Terbitkan token` - masukkan user ID, token JWT akan dibuat dan disimpan.
-- `Verifikasi token` - tempel token untuk mengecek apakah masih valid.
+Setiap tenant mendapat kode 3 huruf yang diambil dari nama tokonya, misalnya
+`Kantin Bu Ani` menjadi `KBA`. Kode ini dipakai sebagai identitas tenant pada
+menu dan pesanan.
 
-Hanya satu token yang aktif. Menerbitkan token baru akan menimpa token lama.
+### Menu Makanan
 
-### User Service
+- Tenant hanya melihat, menambah, dan mengubah menu miliknya sendiri.
+- Mahasiswa bisa melihat, mencari, dan memfilter menu semua tenant.
 
-- Registrasi Mahasiswa - butuh NIM (7 digit), nama, nomor telepon, email.
-- Registrasi Tenant - butuh nama toko, pemilik, kontak, deskripsi, email.
-- Lihat semua user / detail user - menampilkan profil yang tersimpan.
-- Ubah data user - kosongkan atau ubah kolom yang perlu saja.
-- Hapus user - akan minta konfirmasi dulu.
+### Pesanan
 
-Email dan NIM tidak boleh dobel. Kalau input tidak lolos validasi, kesalahannya
-ditampilkan per kolom dan form bisa diisi ulang.
-
-### Order Service
-
-- Lihat menu - daftar menu beserta harga dan status stok.
-- Buat order - isi ID tenant, NIM, menu ID, dan jumlah (qty).
-- Lihat order - daftar pesanan yang sudah dibuat.
-
-Service ini menerima data menu/tenant/mahasiswa dari pemanggil, jadi saat
-dijalankan sendiri datanya memakai contoh bawaan. Menjalankan lewat `main.py`
-akan memakai data dari service terkait.
+- Mahasiswa memilih menu lalu menentukan jumlah porsi. Pesanannya hanya bisa
+  dilihat oleh mahasiswa itu sendiri.
+- Tenant melihat pesanan yang masuk ke tokonya, lalu bisa menerima, menolak,
+  atau mengubah statusnya.
+- Nomor antrian memakai kode tenant, misalnya `KBA-01`, `KBA-02`. Urutan antrian
+  dihitung terpisah untuk setiap tenant.
 
 ## Data yang dibuat
 
 File data dibuat otomatis saat dipakai:
 
-- `data/users.json` - profil user.
-- `data/credentials.json` - token aktif.
+- `data/users.json` - akun dan profil user.
+- `data/menus.json` - daftar menu.
 - `order_service/orders_data.json` - daftar pesanan.
 
 Hapus file tersebut kalau ingin mulai dari data kosong.
@@ -93,7 +89,7 @@ python -m pytest
 Atau per service:
 
 ```bash
-python -m pytest auth_service/tests
 python -m pytest user_service/tests
 python -m pytest order_service/tests
+python -m pytest auth_service/tests
 ```

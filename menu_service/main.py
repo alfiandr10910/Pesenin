@@ -3,18 +3,8 @@ from . import service
 
 JUDUL = "Menu Makanan"
 
-AKSI = [
-    "Lihat semua menu",
-    "Tambah menu",
-    "Cari menu",
-    "Filter kategori",
-    "Edit menu",
-    "Hapus menu",
-    "Update stok",
-    "Detail menu",
-    "Update ketersediaan",
-    "Kembali",
-]
+AKSI_TENANT = ["Lihat menu saya", "Tambah menu", "Edit menu", "Detail menu", "Kembali"]
+AKSI_MAHASISWA = ["Lihat semua menu", "Cari menu", "Filter kategori", "Detail menu", "Kembali"]
 
 
 # Minta input teks lalu rapikan spasinya
@@ -32,114 +22,144 @@ def _angka(prompt: str):
         return None
 
 
-# Minta data lalu tambah menu baru
-def _tambah():
-    nama = _teks("Nama menu:")
-    kategori = _teks("Kategori:")
-    deskripsi = _teks("Deskripsi:")
-    harga = _angka("Harga:")
-    stok = _angka("Stok:")
-    if None in (nama, kategori, deskripsi) or harga is None or stok is None:
-        tui.gagal("Data belum lengkap atau angka tidak valid")
+# Tampilkan daftar menu
+def tampilkan(menus: list[dict]) -> None:
+    tui.judul("Daftar Menu")
+    if not menus:
+        tui.info("Belum ada menu.")
         return
-    service.tambah_menu(nama, kategori, harga, deskripsi, stok)
+    for m in menus:
+        status = "Tersedia" if m.get("tersedia") else "Habis"
+        tui.info(f"[{m['id']}] {m['nama']} · Rp{m['harga']:,} · {status}")
 
 
-# Minta nama lalu cari menu
-def _cari():
+# Tampilkan detail satu menu
+def tampilkan_detail(menu: dict) -> None:
+    tui.judul("Detail Menu")
+    tui.info(f"Nama      : {menu['nama']}")
+    tui.info(f"Kategori  : {menu['kategori']}")
+    tui.info(f"Harga     : Rp{menu['harga']:,}")
+    tui.info(f"Stok      : {menu['stok']}")
+    tui.info(f"Deskripsi : {menu['deskripsi']}")
+    tui.info(f"Status    : {'Tersedia' if menu['tersedia'] else 'Habis'}")
+
+
+# Cari menu miliknya untuk aktor tenant
+def _menu_tenant(actor: dict, id_menu: int):
+    return next((m for m in service.daftar_menu(actor["id"]) if m["id"] == id_menu), None)
+
+
+# Tampilkan detail menu sesuai role
+def detail(actor: dict) -> None:
+    id_menu = _angka("ID menu:")
+    if id_menu is None:
+        tui.gagal("ID menu harus angka")
+        return
+    try:
+        if actor["role"] == "tenant":
+            menu = _menu_tenant(actor, id_menu)
+            if menu is None:
+                raise ValueError("Menu tidak ditemukan pada tenant Anda")
+        else:
+            menu = service.detail_menu(id_menu)
+    except ValueError as exc:
+        tui.gagal(str(exc))
+        return
+    tampilkan_detail(menu)
+
+
+# Tambah menu baru untuk tenant
+def tambah(actor: dict) -> None:
+    fields = [("nama", "Nama menu", "teks"), ("kategori", "Kategori", "teks"),
+              ("deskripsi", "Deskripsi", "teks"), ("harga", "Harga", "teks"),
+              ("stok", "Stok", "teks")]
+    data = tui.form(fields, service.periksa_menu)
+    if data is None:
+        return
+    try:
+        menu = service.tambah_menu(data, actor)
+    except (ValueError, PermissionError) as exc:
+        tui.gagal(str(exc))
+        return
+    tui.ok(f"Menu {menu['nama']} berhasil ditambahkan")
+
+
+# Edit menu milik tenant
+def edit(actor: dict) -> None:
+    id_menu = _angka("ID menu:")
+    if id_menu is None:
+        tui.gagal("ID menu harus angka")
+        return
+    menu = _menu_tenant(actor, id_menu)
+    if menu is None:
+        tui.gagal("Menu tidak ditemukan pada tenant Anda")
+        return
+
+    fields = [("nama", "Nama menu", "teks"), ("kategori", "Kategori", "teks"),
+              ("deskripsi", "Deskripsi", "teks"), ("harga", "Harga", "teks"),
+              ("stok", "Stok", "teks")]
+    awal = {key: menu[key] for key in
+            ("nama", "kategori", "deskripsi", "harga", "stok")}
+    data = tui.form(fields, lambda isi: service.periksa_menu(isi, menu), awal)
+    if data is None:
+        return
+
+    try:
+        hasil = service.edit_menu(id_menu, data, actor)
+    except (ValueError, PermissionError) as exc:
+        tui.gagal(str(exc))
+        return
+    tui.ok(f"Menu {hasil['nama']} berhasil diperbarui")
+
+
+# Cari menu berdasarkan nama
+def cari(actor: dict) -> None:
     nama = _teks("Nama menu:")
     if nama is None:
         return
-    service.cari_menu(nama)
+    tampilkan(service.cari_menu(nama, _tenant_filter(actor)))
 
 
-# Minta kategori lalu tampilkan menu
-def _filter():
+# Filter menu berdasarkan kategori
+def filter_kategori(actor: dict) -> None:
     kategori = _teks("Kategori:")
     if kategori is None:
         return
-    service.filter_kategori(kategori)
+    tampilkan(service.filter_kategori(kategori, _tenant_filter(actor)))
 
 
-# Minta data lalu ubah menu
-def _edit():
-    id_menu = _angka("ID menu:")
-    if id_menu is None:
-        tui.gagal("ID menu harus angka")
+# Batasi filter menu untuk tenant
+def _tenant_filter(actor: dict) -> str | None:
+    return actor["id"] if actor["role"] == "tenant" else None
+
+
+# Tampilkan menu sesuai role lalu jalankan pilihan
+def run(actor: dict | None = None) -> None:
+    if not actor:
+        tui.gagal("Harus login dulu.")
         return
-    nama = _teks("Nama baru:")
-    kategori = _teks("Kategori baru:")
-    harga = _angka("Harga baru:")
-    deskripsi = _teks("Deskripsi baru:")
-    if None in (nama, kategori, deskripsi) or harga is None:
-        tui.gagal("Data belum lengkap atau angka tidak valid")
-        return
-    service.edit_menu(id_menu, nama, kategori, harga, deskripsi)
-
-
-# Minta ID lalu hapus menu
-def _hapus():
-    id_menu = _angka("ID menu:")
-    if id_menu is None:
-        tui.gagal("ID menu harus angka")
-        return
-    service.hapus_menu(id_menu)
-
-
-# Minta ID dan stok lalu perbarui stok
-def _update_stok():
-    id_menu = _angka("ID menu:")
-    stok = _angka("Stok baru:")
-    if id_menu is None or stok is None:
-        tui.gagal("ID menu dan stok harus angka")
-        return
-    service.update_stok(id_menu, stok)
-
-
-# Minta ID lalu tampilkan detail menu
-def _detail():
-    id_menu = _angka("ID menu:")
-    if id_menu is None:
-        tui.gagal("ID menu harus angka")
-        return
-    service.detail_menu(id_menu)
-
-
-# Minta ID dan status lalu ubah ketersediaan
-def _ketersediaan():
-    id_menu = _angka("ID menu:")
-    if id_menu is None:
-        tui.gagal("ID menu harus angka")
-        return
-    tersedia = tui.konfirmasi("Tersedia?", default=True)
-    if tersedia is None:
-        return
-    service.update_ketersediaan(id_menu, tersedia)
-
-
-# Tampilkan menu lalu jalankan pilihan
-def run() -> None:
-    tui.banner(JUDUL, "Kelola daftar menu kantin")
-    aksi = {
-        "Lihat semua menu": service.tampilkan_menu,
-        "Tambah menu": _tambah,
-        "Cari menu": _cari,
-        "Filter kategori": _filter,
-        "Edit menu": _edit,
-        "Hapus menu": _hapus,
-        "Update stok": _update_stok,
-        "Detail menu": _detail,
-        "Update ketersediaan": _ketersediaan,
-    }
+    service.menu_untuk(actor)
+    tui.banner(JUDUL, "Kelola dan lihat daftar menu")
+    tenant = actor["role"] == "tenant"
+    aksi = AKSI_TENANT if tenant else AKSI_MAHASISWA
     try:
         while True:
-            pilih = tui.pilih("Pilih aksi:", AKSI)
+            pilih = tui.pilih("Pilih aksi:", aksi)
             if pilih is None or pilih == "Kembali":
                 return
-            aksi[pilih]()
+            if pilih == "Lihat menu saya":
+                tampilkan(service.menu_untuk(actor))
+            elif pilih == "Lihat semua menu":
+                tampilkan(service.menu_untuk(actor))
+            elif pilih == "Tambah menu":
+                tambah(actor)
+            elif pilih == "Edit menu":
+                edit(actor)
+            elif pilih == "Cari menu":
+                cari(actor)
+            elif pilih == "Filter kategori":
+                filter_kategori(actor)
+            elif pilih == "Detail menu":
+                detail(actor)
     except (KeyboardInterrupt, EOFError):
         pass
-
-
-if __name__ == "__main__":
-    run()

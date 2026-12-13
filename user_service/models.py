@@ -2,13 +2,11 @@ import re
 import uuid
 from enum import Enum
 
-from pydantic import (BaseModel, ConfigDict,
+from pydantic import (BaseModel, ConfigDict, EmailStr, Field,
                       ValidationError as PydanticValidationError,
                       field_validator)
 
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE_RE = re.compile(r"^(\+62|62|0)8\d{7,12}$")
-NIM_RE = re.compile(r"^\d{7}$")
 
 
 class Role(str, Enum):
@@ -21,7 +19,8 @@ class User(BaseModel):
 
     id: str
     role: Role
-    email: str
+    email: EmailStr
+    password_hash: str = ""
     profile: dict[str, str]
 
     # Buat ID user acak
@@ -31,7 +30,9 @@ class User(BaseModel):
 
     # Ubah user menjadi dict untuk luar service
     def to_public(self) -> dict:
-        return self.model_dump(mode="json")
+        data = self.model_dump(mode="json")
+        data.pop("password_hash", None)
+        return data
 
     # Buat user dari data tersimpan
     @classmethod
@@ -42,33 +43,19 @@ class User(BaseModel):
 class _UserInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    email: str
+    email: EmailStr
 
-    # Validasi format email
+    # Samakan email ke huruf kecil
     @field_validator("email")
     @classmethod
-    def validasi_email(cls, value: str) -> str:
-        if not value:
-            raise ValueError("Email wajib diisi")
-        if not EMAIL_RE.match(value):
-            raise ValueError("Format email tidak valid")
+    def rapikan_email(cls, value: str) -> str:
         return value.lower()
 
 
 class MahasiswaInput(_UserInput):
-    nim: str
+    nim: str = Field(pattern=r"^\d{7}$")
     nama_lengkap: str
     nomor_telepon: str
-
-    # Validasi NIM tujuh digit
-    @field_validator("nim")
-    @classmethod
-    def validasi_nim(cls, value: str) -> str:
-        if not value:
-            raise ValueError("NIM wajib diisi")
-        if not NIM_RE.match(value):
-            raise ValueError("NIM harus 7 digit angka")
-        return value
 
     # Pastikan nama lengkap terisi
     @field_validator("nama_lengkap")
@@ -170,6 +157,10 @@ def format_errors(exc: PydanticValidationError, role: Role) -> dict[str, str]:
             message = f"{label} wajib diisi"
         elif error["type"] == "string_too_short":
             message = f"{label} wajib diisi"
+        elif error["type"] == "string_pattern_mismatch":
+            message = f"Format {label} tidak valid"
+        elif error["type"] == "value_error" and field == "email":
+            message = "Format email tidak valid"
         elif message.startswith("Value error, "):
             message = message.removeprefix("Value error, ")
         errors[field] = message

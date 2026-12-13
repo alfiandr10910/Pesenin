@@ -1,11 +1,11 @@
-try:
-    from . import service
-except ImportError:
-    import service
-
 import tui
+from . import service
 
 JUDUL = "Pesanan"
+
+AKSI_MAHASISWA = ["Lihat menu", "Pesan makanan", "Pesanan saya", "Kembali"]
+AKSI_TENANT = ["Pesanan masuk", "Ubah status", "Terima pesanan", "Tolak pesanan", "Kembali"]
+STATUS = ["Dibuat", "Diterima", "Ditolak", "Selesai"]
 
 
 # Minta input teks lalu rapikan spasinya
@@ -14,35 +14,24 @@ def _tanya_teks(prompt: str):
     return None if nilai is None else nilai.strip()
 
 
-# Minta input lalu ubah ke angka
-def _input_int(prompt: str):
-    nilai = _tanya_teks(prompt)
-    try:
-        return int(nilai)
-    except (TypeError, ValueError):
-        return None
-
-
 # Tampilkan daftar menu
-def show_menus(menus: list[dict]):
+def show_menus():
+    menus = service.list_menu()
     tui.judul("Daftar Menu")
     if not menus:
         tui.info("Belum ada menu.")
         return
     for m in menus:
-        mid = m.get("id_menu", m.get("id", "-"))
-        nama = m.get("nama_menu", m.get("nama", "-"))
-        tersedia = m.get("tersedia", True) and int(m.get("stok", 0)) > 0
-        status = "Tersedia" if tersedia else "Habis"
-        tui.info(f"[{mid}] {nama} · Rp{int(m.get('harga', 0)):,} · {status}")
+        status = "Tersedia" if m.get("tersedia") else "Habis"
+        tui.info(f"[{m['id']}] {m['nama']} · Rp{m['harga']:,} · {status}")
 
 
-# Tampilkan daftar pesanan
-def show_orders():
-    orders = service.list_orders()
-    tui.judul("Daftar Order")
+# Tampilkan pesanan sesuai aktor
+def show_orders(actor: dict):
+    orders = service.list_orders(actor)
+    tui.judul("Pesanan Masuk" if actor["role"] == "tenant" else "Pesanan Saya")
     if not orders:
-        tui.info("Belum ada order.")
+        tui.info("Belum ada pesanan.")
         return
     for o in orders:
         nomor = o.get("nomor_pesanan", o.get("id_pesanan", "-"))
@@ -53,60 +42,70 @@ def show_orders():
         )
 
 
-# Minta data lalu buat pesanan baru
-def buat_order(menus, tenants, mahasiswas):
-    show_menus(menus)
-    id_tenant = _tanya_teks("ID tenant:")
-    nim = _tanya_teks("NIM:")
-    if id_tenant is None or nim is None:
-        return
-    menu_id = _input_int("Menu ID:")
-    qty = _input_int("Qty:")
-    if menu_id is None or qty is None:
-        tui.gagal("Input angka tidak valid.")
+# Pesan makanan sebagai mahasiswa
+def buat_order(actor: dict) -> None:
+    show_menus()
+    fields = [("menu_id", "Menu ID", "teks"), ("qty", "Qty", "teks")]
+    data = tui.form(fields, lambda isi: service.periksa_pesanan(isi, actor))
+    if data is None:
         return
     try:
         record = service.create_order(
-            {"id_tenant": id_tenant, "nim": nim, "menu_id": menu_id, "qty": qty},
-            menus=menus,
-            tenants=tenants,
-            mahasiswas=mahasiswas,
-        )
-        tui.ok(
-            f"Order {record['nomor_pesanan']} dibuat untuk tenant "
-            f"{record['id_tenant']} · total Rp{record['total_harga']:,}"
-        )
-    except Exception as e:
-        tui.gagal(f"Gagal: {e}")
+            {"menu_id": int(data["menu_id"]), "qty": int(data["qty"])}, actor)
+    except (ValueError, PermissionError) as exc:
+        tui.gagal(str(exc))
+        return
+    tui.ok(
+        f"Pesanan {record['nomor_pesanan']} dibuat untuk tenant "
+        f"{record['id_tenant']} · total Rp{record['total_harga']:,}"
+    )
 
 
-# Tampilkan menu pesanan
-def run(menus=None, tenants=None, mahasiswas=None):
-    # data referensi (tenant/menu/mahasiswa) datang dari service lain via parameter.
-    menus = menus or []
-    tenants = tenants or []
-    mahasiswas = mahasiswas or []
+# Ubah status pesanan milik tenant
+def ubah_status(actor: dict, status: str | None = None) -> None:
+    nomor = _tanya_teks("Nomor pesanan:")
+    if nomor is None:
+        return
+    if status is None:
+        status = tui.pilih("Status baru:", STATUS)
+        if status is None:
+            return
+    try:
+        order = service.ubah_status(nomor, status, actor)
+    except (ValueError, PermissionError) as exc:
+        tui.gagal(str(exc))
+        return
+    tui.ok(f"Pesanan {order['nomor_pesanan']} kini {order['status_pesanan']}")
+
+
+# Tampilkan menu pesanan sesuai role
+def run(actor: dict | None = None) -> None:
+    if not actor:
+        tui.gagal("Harus login dulu.")
+        return
     tui.banner(JUDUL, "Buat dan pantau pesanan")
-    aksi = ["Lihat menu", "Buat order", "Lihat order", "Kembali"]
+    tenant = actor["role"] == "tenant"
+    aksi = AKSI_TENANT if tenant else AKSI_MAHASISWA
     try:
         while True:
             pilih = tui.pilih("Pilih aksi:", aksi)
             if pilih is None or pilih == "Kembali":
-                break
+                return
             if pilih == "Lihat menu":
-                show_menus(menus)
-            elif pilih == "Buat order":
-                buat_order(menus, tenants, mahasiswas)
-            elif pilih == "Lihat order":
-                show_orders()
+                show_menus()
+            elif pilih == "Pesan makanan":
+                buat_order(actor)
+            elif pilih == "Pesanan saya" or pilih == "Pesanan masuk":
+                show_orders(actor)
+            elif pilih == "Ubah status":
+                ubah_status(actor)
+            elif pilih == "Terima pesanan":
+                ubah_status(actor, "Diterima")
+            elif pilih == "Tolak pesanan":
+                ubah_status(actor, "Ditolak")
     except (KeyboardInterrupt, EOFError):
         pass
 
 
 if __name__ == "__main__":
-    # contoh standalone (data referensi dikirim sebagai parameter, bukan file)
-    run(
-        menus=[{"id_menu": 1, "nama_menu": "Nasi Goreng", "harga": 15000, "stok": 10}],
-        tenants=[{"id_tenant": "T01"}],
-        mahasiswas=[{"nim": "123"}],
-    )
+    run()

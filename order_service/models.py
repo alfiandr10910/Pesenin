@@ -2,9 +2,9 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class Order(BaseModel):
-    # Sesuai ERD + kebutuhan: id/nomor antrian (A-01..A-99, B-01..), FK tenant & mahasiswa, menu.
-    id_pesanan: str = Field(pattern=r"^[A-Z]-\d{2}$")
-    nomor_pesanan: str = Field(pattern=r"^[A-Z]-\d{2}$")
+    # Sesuai ERD: kode tenant + nomor antrian (KBA-01), FK tenant & mahasiswa, menu
+    id_pesanan: str = Field(pattern=r"^[A-Z]{3}-\d{2,3}$")
+    nomor_pesanan: str = Field(pattern=r"^[A-Z]{3}-\d{2,3}$")
     id_tenant: str = Field(min_length=1)
     nim: str = Field(min_length=1)
     menu_id: int = Field(gt=0)
