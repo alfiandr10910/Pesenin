@@ -65,7 +65,42 @@ def tanya(prompt: str, default: str = "", **kwargs):
                             qmark=">", **kwargs).ask()
 
 
+# Minta input sandi tanpa menampilkan isinya
+def sandi(prompt: str, **kwargs):
+    return questionary.password(prompt, style=STYLE, qmark=">", **kwargs).ask()
+
+
 # Minta jawaban ya atau tidak
 def konfirmasi(prompt: str, default: bool = False):
     return questionary.confirm(prompt, default=default, style=STYLE,
                                qmark=">").ask()
+
+
+# Tanya beberapa field, ulangi hanya isian yang salah
+def form(fields, validasi, data=None):
+    data = dict(data or {})
+    antre = list(fields)
+    labels = {key: label for key, label, _ in fields}
+    while True:
+        for key, label, mode in antre:
+            while True:
+                if mode == "sandi":
+                    nilai = sandi(f"{label}:")
+                else:
+                    nilai = tanya(f"{label}:", default=str(data.get(key, "")))
+                if nilai is not None:
+                    data[key] = nilai if mode == "sandi" else nilai.strip()
+                    break
+                if konfirmasi("Batalkan pengisian ini?", default=True):
+                    return None
+
+        errors = validasi(data)
+        if not errors:
+            return data
+
+        gagal("Isian berikut perlu diperbaiki")
+        for key, pesan in errors.items():
+            info(f"{labels.get(key, key)}: {pesan}")
+            data.pop(key, None)
+        antre = [field for field in fields if field[0] in errors]
+

@@ -1,8 +1,10 @@
 import json
 import os
+import re
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ORDERS_FILE = os.path.join(BASE_DIR, "orders_data.json")
+DATA_DIR = os.path.join(BASE_DIR, "..", "data")
+ORDERS_FILE = os.path.join(DATA_DIR, "orders_data.json")
 
 
 # Baca daftar pesanan dari file
@@ -25,23 +27,14 @@ def save_orders(orders: list[dict]) -> None:
         json.dump(orders, f, indent=2, ensure_ascii=False)
 
 
-# Ubah nomor antrian menjadi angka urut
-def _parse_queue(nomor: str) -> int:
-    nomor = str(nomor or "")
-    if len(nomor) == 4 and nomor[1] == "-" and nomor[0].isalpha() and nomor[2:].isdigit():
-        return (ord(nomor[0].upper()) - ord("A")) * 99 + int(nomor[2:])
-    return 0
-
-
-# Buat nomor antrian berikutnya
-def next_queue_id(orders: list[dict]) -> str:
-    """Antrian Huruf-Angka2digit: A-01..A-99, B-01.."""
+# Buat nomor antrian berikutnya untuk satu tenant
+def next_queue_id(orders: list[dict], id_tenant: str) -> str:
+    # Nomor antrian = kode tenant + urutan pesanan tenant itu
+    pola = re.compile(rf"^{re.escape(id_tenant)}-(\d+)$")
     max_n = 0
     for o in orders:
-        n = _parse_queue(o.get("nomor_pesanan") or o.get("id_pesanan") or o.get("id"))
-        if n > max_n:
-            max_n = n
-    n = max_n + 1
-    letter = chr(ord("A") + (n - 1) // 99)
-    num = (n - 1) % 99 + 1
-    return f"{letter}-{num:02d}"
+        nomor = o.get("nomor_pesanan") or o.get("id_pesanan") or ""
+        cocok = pola.match(str(nomor))
+        if cocok:
+            max_n = max(max_n, int(cocok.group(1)))
+    return f"{id_tenant}-{max_n + 1:02d}"
