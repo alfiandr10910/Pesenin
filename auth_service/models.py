@@ -1,24 +1,13 @@
-"""Model kredensial autentikasi. Validasi input ditangani user_service."""
-import uuid
-
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
-class Credential(BaseModel):
-    id: str
-    email: str
-    password_hash: str
+class Token(BaseModel):
+    token: str
 
-    @staticmethod
-    def new_id() -> str:
-        return uuid.uuid4().hex
-
-    def to_dict(self) -> dict:
-        return self.model_dump(mode="json")
-
-    def to_public(self) -> dict:
-        return {"id": self.id, "email": self.email}
-
+    @field_validator("token")
     @classmethod
-    def from_dict(cls, data: dict) -> "Credential":
-        return cls(**data)
+    def tidak_kosong(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Token tidak boleh kosong")
+        return value

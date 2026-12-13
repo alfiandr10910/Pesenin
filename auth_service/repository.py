@@ -1,45 +1,37 @@
-import json
 import os
 
-from .models import Credential
+from .models import Token
+
+DEFAULT_PATH = "data/credentials.json"
+HEADER_KEY = "token"
 
 
-class CredentialRepository:
-    def __init__(self, path: str | None = "data/credentials.json"):
+class TokenRepository:
+    def __init__(self, path: str | None = DEFAULT_PATH):
         self.path = path
-        self._credentials: dict[str, Credential] = {}
+        self._token: str | None = None
         self._load()
 
     def _load(self) -> None:
-        if self.path and os.path.exists(self.path):
-            with open(self.path, encoding="utf-8") as f:
-                for item in json.load(f):
-                    credential = Credential.from_dict(item)
-                    self._credentials[credential.id] = credential
+        if not self.path or not os.path.exists(self.path):
+            return
+        with open(self.path, encoding="utf-8") as f:
+            for line in f:
+                key, sep, value = line.partition(":")
+                if sep and key.strip() == HEADER_KEY and value.strip():
+                    self._token = Token(token=value).token
 
     def _save(self) -> None:
         if not self.path:
             return
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
         with open(self.path, "w", encoding="utf-8") as f:
-            json.dump(
-                [c.to_dict() for c in self._credentials.values()],
-                f,
-                indent=2,
-                ensure_ascii=False,
-            )
+            if self._token is not None:
+                f.write(f"{HEADER_KEY}: {self._token}\n")
 
-    def add(self, credential: Credential) -> None:
-        if self.get_by_email(credential.email):
-            raise ValueError("Email sudah terdaftar")
-        self._credentials[credential.id] = credential
+    def set(self, token: str) -> None:
+        self._token = Token(token=token).token
         self._save()
 
-    def get_by_id(self, user_id: str) -> Credential | None:
-        return self._credentials.get(user_id)
-
-    def get_by_email(self, email: str) -> Credential | None:
-        return next(
-            (c for c in self._credentials.values() if c.email == email),
-            None,
-        )
+    def get(self) -> str | None:
+        return self._token
