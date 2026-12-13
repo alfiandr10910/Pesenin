@@ -10,6 +10,7 @@ data disimpan sebagai JSON. Service yang butuh data service lain memanggil
 kontrak `service.py` miliknya.
 
 - `main.py` - login, daftar, dan menu utama.
+- `migrate.py` - isi data dummy (akun dan menu) untuk mencoba aplikasi.
 - `tui.py` - komponen tampilan bersama (banner, warna, prompt).
 - `akses.py` - penjaga login dan role.
 - `user_service/` - akun, login, dan profil mahasiswa/tenant.
@@ -34,6 +35,15 @@ pip install -r requirements.txt
 python main.py
 ```
 
+Ingin langsung ada data contoh? Jalankan sekali:
+
+```bash
+python migrate.py          # tambah akun dan menu dummy
+python migrate.py --reset  # hapus data lama lalu isi ulang
+```
+
+Semua akun dummy memakai password `rahasia123`.
+
 Pilih `Login` atau `Daftar`. Setelah login, menu yang muncul tergantung role:
 mahasiswa bisa memesan makanan, tenant bisa mengelola menu dan pesanan masuk.
 
@@ -45,7 +55,10 @@ mahasiswa bisa memesan makanan, tenant bisa mengelola menu dan pesanan masuk.
   dan password minimal 6 karakter.
 - Daftar sebagai tenant: nama toko, nama pemilik, nomor kontak, deskripsi toko,
   email, dan password.
-- Login memakai email dan password.
+- Login memakai email dan password. Setelah berhasil, aplikasi menerbitkan
+  token JWT yang menyimpan user ID dan role. Setiap service memeriksa token itu
+  sebelum melayani aksi; jika token kedaluwarsa atau tidak valid, aplikasi
+  kembali ke layar akun (login).
 - Kalau ada isian yang salah, hanya kolom itu yang ditanya ulang; tidak perlu
   mengisi ulang semuanya. Membatalkan pengisian akan dikonfirmasi dulu.
 - `Profil Saya` hanya menampilkan dan mengubah profil akun yang sedang login.
@@ -63,8 +76,13 @@ menu dan pesanan.
 
 ### Pesanan
 
-- Mahasiswa memilih menu lalu menentukan jumlah porsi. Pesanannya hanya bisa
-  dilihat oleh mahasiswa itu sendiri.
+- Mahasiswa memilih satu atau beberapa menu dari tenant yang sama; semuanya
+  menjadi satu pesanan dengan satu nomor antrian. Stok tiap menu ditampilkan dan
+  langsung dikurangi saat pesanan dibuat.
+- Menu yang stoknya habis tidak bisa dipesan, dan jumlah pesanan melebihi stok
+  ditolak. Jika pesanan ditolak tenant atau dibatalkan mahasiswa, stok menu
+  dikembalikan.
+- Pesanan hanya bisa dilihat oleh mahasiswa pemiliknya.
 - Tenant melihat pesanan yang masuk ke tokonya, lalu bisa menerima, menolak,
   atau mengubah statusnya.
 - Nomor antrian memakai kode tenant, misalnya `KBA-01`, `KBA-02`. Urutan antrian
@@ -76,7 +94,9 @@ File data dibuat otomatis saat dipakai:
 
 - `data/users.json` - akun dan profil user.
 - `data/menus.json` - daftar menu.
-- `order_service/orders_data.json` - daftar pesanan.
+- `data/credentials.json` - token sesi aktif.
+- `data/auth_secret.txt` - kunci penandatangan token (dibuat otomatis).
+- `data/orders_data.json` - daftar pesanan.
 
 Hapus file tersebut kalau ingin mulai dari data kosong.
 

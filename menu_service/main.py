@@ -1,4 +1,5 @@
 import tui
+from akses import butuh_login
 from . import service
 
 JUDUL = "Menu Makanan"
@@ -135,9 +136,7 @@ def _tenant_filter(actor: dict) -> str | None:
 
 # Tampilkan menu sesuai role lalu jalankan pilihan
 def run(actor: dict | None = None) -> None:
-    if not actor:
-        tui.gagal("Harus login dulu.")
-        return
+    butuh_login(actor)
     service.menu_untuk(actor)
     tui.banner(JUDUL, "Kelola dan lihat daftar menu")
     tenant = actor["role"] == "tenant"

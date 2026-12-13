@@ -4,6 +4,8 @@ from pathlib import Path
 
 import questionary
 import tui
+from akses import AuthError
+from auth_service.service import auth_service_default
 from user_service.errors import UserError, ValidationError
 from user_service.service import user_service_default
 
@@ -64,7 +66,7 @@ def daftar(service) -> None:
     tui.ok(f"Akun {user['email']} berhasil dibuat. Silakan login.")
 
 
-# Minta email dan password lalu cocokkan
+# Minta email dan password lalu cocokkan, terbitkan token sesi
 def login(service):
     email = tui.tanya("Email:")
     if email is None:
@@ -73,20 +75,25 @@ def login(service):
     if password is None:
         return None
     try:
-        return service.authenticate({"email": email.strip(), "password": password})
+        actor = service.authenticate({"email": email.strip(), "password": password})
     except ValidationError as exc:
         tui.gagal(exc.errors.get("login", "Email atau password salah"))
         return None
     except UserError as exc:
         tui.gagal(exc.message)
         return None
+    token = auth_service_default().set(
+        {"user_id": actor["id"], "role": actor["role"]})
+    return {**actor, "token": token["access_token"]}
 
 
-# Jalankan service yang dipilih dengan aktor yang login
-def buka(service: str, actor: dict) -> None:
+# Jalankan service yang dipilih dengan sesi bertoken
+def buka(service: str, sesi: dict) -> None:
     try:
         module = importlib.import_module(f"{service}.main")
-        module.run(actor)
+        module.run(sesi)
+    except AuthError:
+        raise
     except (KeyboardInterrupt, EOFError):
         pass
     except Exception as exc:
@@ -94,7 +101,7 @@ def buka(service: str, actor: dict) -> None:
 
 
 # Tampilkan menu service setelah login
-def sesi(actor: dict) -> None:
+def sesi(sesi: dict) -> None:
     services = daftar_service()
     if not services:
         tui.gagal("Tidak ada menu yang ditemukan.")
@@ -106,7 +113,11 @@ def sesi(actor: dict) -> None:
             service = tui.pilih("Mau buka apa?", pilihan)
             if service in (None, "Logout"):
                 return
-            buka(service, actor)
+            try:
+                buka(service, sesi)
+            except AuthError as exc:
+                tui.gagal(str(exc))
+                return
     except (KeyboardInterrupt, EOFError):
         pass
 

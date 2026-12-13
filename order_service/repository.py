@@ -3,7 +3,8 @@ import os
 import re
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ORDERS_FILE = os.path.join(BASE_DIR, "orders_data.json")
+DATA_DIR = os.path.join(BASE_DIR, "..", "data")
+ORDERS_FILE = os.path.join(DATA_DIR, "orders_data.json")
 
 
 # Baca daftar pesanan dari file

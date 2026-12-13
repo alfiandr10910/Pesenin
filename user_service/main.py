@@ -1,4 +1,5 @@
 import tui
+from akses import butuh_login
 from .errors import UserError, ValidationError
 from .models import LABELS, ROLE_FIELDS, Role
 from .service import user_service_default
@@ -81,9 +82,7 @@ def menu(service, actor: dict) -> bool:
 
 # Jalankan menu profil untuk aktor yang login
 def run(actor: dict | None = None) -> None:
-    if not actor:
-        tui.gagal("Harus login dulu.")
-        return
+    butuh_login(actor)
     service = user_service_default()
     tui.banner(JUDUL, "Lihat dan ubah profil sendiri")
     try:

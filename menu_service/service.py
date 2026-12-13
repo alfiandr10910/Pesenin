@@ -146,6 +146,47 @@ def hapus_menu(id_menu: int, actor: dict) -> dict:
     return menu
 
 
+# Kurangi stok beberapa menu sekaligus; gagal total jika ada yang tidak cukup
+def kurangi_stok(items: list[dict]) -> None:
+    menus = baca_menu()
+    by_id = {m["id"]: m for m in menus}
+    perlu: dict[int, int] = {}
+    for item in items:
+        menu_id = int(item["menu_id"])
+        perlu[menu_id] = perlu.get(menu_id, 0) + int(item["qty"])
+    for menu_id, qty in perlu.items():
+        menu = by_id.get(menu_id)
+        if menu is None:
+            raise ValueError(f"Menu {menu_id} tidak ditemukan")
+        stok = int(menu.get("stok", 0))
+        if not menu.get("tersedia", stok > 0) or stok <= 0:
+            raise ValueError(f"{menu['nama']} tidak tersedia (stok kosong)")
+        if qty > stok:
+            raise ValueError(f"Stok {menu['nama']} kurang (sisa {stok})")
+    for menu_id, qty in perlu.items():
+        menu = by_id[menu_id]
+        menu["stok"] = int(menu.get("stok", 0)) - qty
+        menu["tersedia"] = menu["stok"] > 0
+    simpan_menu(menus)
+
+
+# Kembalikan stok menu saat pesanan ditolak atau dibatalkan
+def tambah_stok(items: list[dict]) -> None:
+    menus = baca_menu()
+    by_id = {m["id"]: m for m in menus}
+    perlu: dict[int, int] = {}
+    for item in items:
+        menu_id = int(item["menu_id"])
+        perlu[menu_id] = perlu.get(menu_id, 0) + int(item["qty"])
+    for menu_id, qty in perlu.items():
+        menu = by_id.get(menu_id)
+        if menu is None:
+            continue
+        menu["stok"] = int(menu.get("stok", 0)) + qty
+        menu["tersedia"] = menu["stok"] > 0
+    simpan_menu(menus)
+
+
 # Menu yang boleh dilihat sesuai role aktor
 def menu_untuk(actor: dict | None, id_tenant: str | None = None) -> list[dict]:
     butuh_login(actor)
