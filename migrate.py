@@ -60,6 +60,9 @@ DATA_FILES = [
     ROOT / "data" / "menus.json",
     ROOT / "data" / "credentials.json",
     ROOT / "data" / "orders_data.json",
+    ROOT / "data" / "keranjang.json",
+    ROOT / "data" / "rating.json",
+    ROOT / "data" / "ulasan.json",
 ]
 
 
