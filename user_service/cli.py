@@ -12,10 +12,12 @@ FORM_TENANT = [
 ]
 
 
+# Minta isian untuk setiap field form
 def isi_form(fields: list[tuple[str, str]]) -> dict:
     return {key: input(f"{label}: ") for key, label in fields}
 
 
+# Jalankan registrasi dan tampilkan error
 def jalankan_registrasi(judul: str, fields, fungsi_daftar) -> None:
     print(f"\n=== {judul} ===")
     while True:
@@ -34,6 +36,7 @@ def jalankan_registrasi(judul: str, fields, fungsi_daftar) -> None:
         print()
 
 
+# Tampilkan detail profil
 def tampilkan_profil(profil: dict) -> None:
     print(f"\nID    : {profil['id']}")
     print(f"Role  : {profil['role']}")
@@ -41,6 +44,7 @@ def tampilkan_profil(profil: dict) -> None:
         print(f"{k:<14}: {v}")
 
 
+# Tampilkan menu profil pengguna
 def run() -> None:
     service = UserService(UserProfileRepository("data/users.json"))
     try:

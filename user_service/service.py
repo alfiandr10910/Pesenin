@@ -7,9 +7,11 @@ from .repository import UserRepository
 
 
 class UserService:
+    # Siapkan service dengan repository
     def __init__(self, repo: UserRepository):
         self.repo = repo
 
+    # Validasi input lalu simpan user baru
     def _daftar(self, role: Role, data: dict) -> dict:
         schema = ROLE_INPUT[role]
         try:
@@ -27,22 +29,27 @@ class UserService:
         self.repo.add(user)
         return user.to_public()
 
+    # Daftarkan mahasiswa baru
     def register_mahasiswa(self, data: dict) -> dict:
         return self._daftar(Role.MAHASISWA, data)
 
+    # Daftarkan tenant baru
     def register_tenant(self, data: dict) -> dict:
         return self._daftar(Role.TENANT, data)
 
+    # Ambil daftar user, bisa per role
     def list_users(self, role: Role | str | None = None) -> list[dict]:
         role_enum = self._parse_role(role)
         return [user.to_public() for user in self.repo.list_all(role_enum)]
 
+    # Ambil satu user berdasarkan ID
     def get_user(self, user_id: str) -> dict:
         user = self.repo.get_by_id(user_id.strip())
         if user is None:
             raise UserNotFoundError("User tidak ditemukan")
         return user.to_public()
 
+    # Validasi lalu perbarui data user
     def update_user(self, user_id: str, data: dict) -> dict:
         user = self.repo.get_by_id(user_id.strip())
         if user is None:
@@ -66,12 +73,14 @@ class UserService:
         self.repo.update(updated)
         return updated.to_public()
 
+    # Hapus user berdasarkan ID
     def delete_user(self, user_id: str) -> dict:
         user = self.repo.delete(user_id.strip())
         if user is None:
             raise UserNotFoundError("User tidak ditemukan")
         return user.to_public()
 
+    # Ubah role teks menjadi enum Role
     @staticmethod
     def _parse_role(role: Role | str | None) -> Role | None:
         if role is None or isinstance(role, Role):

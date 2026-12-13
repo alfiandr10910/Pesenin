@@ -1,4 +1,3 @@
-"""Auth token-only: set (terbitkan + simpan), get, dan verify."""
 import os
 import secrets
 import time
@@ -9,6 +8,7 @@ from .repository import TokenRepository
 
 
 class AuthService:
+    # Siapkan service dengan repository dan secret
     def __init__(
         self,
         repo: TokenRepository,
@@ -19,6 +19,7 @@ class AuthService:
         self._secret = secret or os.environ.get("PESENIN_SECRET") or secrets.token_hex(32)
         self.ttl_seconds = ttl_seconds
 
+    # Terbitkan token untuk user lalu simpan
     def set(self, data: dict) -> dict:
         user_id = str(data.get("user_id", "")).strip()
         if not user_id:
@@ -31,9 +32,11 @@ class AuthService:
             "user_id": user_id,
         }
 
+    # Ambil token aktif
     def get(self) -> str | None:
         return self.repo.get()
 
+    # Validasi token dan pastikan masih terdaftar
     def verify(self, token: str) -> dict:
         token = token.strip()
         claims = self._decode(token)
@@ -41,6 +44,7 @@ class AuthService:
             raise jwt.InvalidTokenError("Token tidak terdaftar")
         return claims
 
+    # Buat token JWT baru
     def _create(self, user_id: str) -> str:
         sekarang = int(time.time())
         isi = {
@@ -50,6 +54,7 @@ class AuthService:
         }
         return jwt.encode(isi, self._secret, algorithm="HS256")
 
+    # Baca isi token dan ubah pesan error
     def _decode(self, token: str) -> dict:
         try:
             return jwt.decode(token, self._secret, algorithms=["HS256"])

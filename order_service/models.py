@@ -12,6 +12,7 @@ class Order(BaseModel):
     total_harga: int = 0
     qty: int = Field(gt=0)
 
+    # Rapikan teks dan tolak nilai kosong
     @field_validator("id_tenant", "nim", mode="before")
     @classmethod
     def strip_text(cls, v):

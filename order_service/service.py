@@ -3,10 +3,12 @@ from .models import Order
 from . import repository
 
 
+# Ambil semua pesanan
 def list_orders() -> list[dict]:
     return repository.load_orders()
 
 
+# Ambil id dari dict dengan beberapa nama kunci
 def _ambil_id(item, *keys):
     if isinstance(item, dict):
         for k in keys:
@@ -15,6 +17,7 @@ def _ambil_id(item, *keys):
     return item
 
 
+# Validasi data lalu simpan pesanan baru
 def create_order(data: dict, menus: list[dict], tenants: list, mahasiswas: list) -> dict:
     """Buat order.
 
