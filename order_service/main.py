@@ -3,31 +3,39 @@ from akses import butuh_login
 from . import service
 
 JUDUL = "Pesanan"
+KATEGORI = "Pesanan"
+PERAN = ("mahasiswa", "tenant")
 
-AKSI_MAHASISWA = ["Lihat menu", "Pesan makanan", "Pesanan saya", "Batalkan pesanan", "Kembali"]
-AKSI_TENANT = ["Pesanan masuk", "Ubah status", "Terima pesanan", "Tolak pesanan", "Kembali"]
 STATUS = ["disiapkan", "dimasak", "siap diambil", "ditolak", "selesai"]
+
+
+# Susun pilihan aksi pesanan; aksi ubah status butuh pesanan berstatus disiapkan
+def _aksi(tenant: bool, bisa_aksi: bool):
+    if tenant:
+        return [
+            tui.opsi("Pesanan masuk", "daftar pesanan untukmu"),
+            tui.opsi("Ubah status", "ubah status pesanan", aktif=bisa_aksi,
+                     alasan="tidak ada pesanan disiapkan"),
+            tui.opsi("Terima pesanan", "tandai sedang dimasak", aktif=bisa_aksi,
+                     alasan="tidak ada pesanan disiapkan"),
+            tui.opsi("Tolak pesanan", "tolak pesanan masuk", aktif=bisa_aksi,
+                     alasan="tidak ada pesanan disiapkan"),
+            tui.opsi("Kembali"),
+        ]
+    return [
+        tui.opsi("Lihat menu", "daftar menu per tenant"),
+        tui.opsi("Pesan makanan", "buat pesanan baru"),
+        tui.opsi("Pesanan saya", "status pesananmu"),
+        tui.opsi("Batalkan pesanan", "batalkan pesanan disiapkan", aktif=bisa_aksi,
+                 alasan="tidak ada pesanan disiapkan"),
+        tui.opsi("Kembali"),
+    ]
 
 
 # Minta input teks lalu rapikan spasinya
 def _tanya_teks(prompt: str):
     nilai = tui.tanya(prompt)
     return None if nilai is None else nilai.strip()
-
-
-# Tampilkan daftar menu dikelompokkan per tenant beserta stok
-def show_menus():
-    grup = service.menu_per_tenant()
-    tui.judul("Daftar Menu per Tenant")
-    if not grup:
-        tui.info("Belum ada menu.")
-        return
-    for g in grup:
-        tui.info(f"{g['nama_toko']} ({g['id_tenant']})")
-        for m in g["menu"]:
-            stok = int(m.get("stok", 0))
-            status = f"stok {stok}" if m.get("tersedia", stok > 0) and stok > 0 else "habis"
-            tui.info(f"  [{m['id']}] {m['nama']} · Rp{m['harga']:,} · {status}")
 
 
 # Ringkas item pesanan menjadi teks
@@ -48,9 +56,9 @@ def show_orders(actor: dict):
     for o in orders:
         nomor = o.get("nomor_pesanan", o.get("id_pesanan", "-"))
         tui.info(
-            f"{nomor} · tenant {o.get('id_tenant', '-')} · nim {o.get('nim', '-')} "
-            f"· {_ringkas_items(o)} "
-            f"· {o.get('status_pesanan', '-')} · Rp{o.get('total_harga', 0):,}"
+            f"{nomor} - tenant {o.get('id_tenant', '-')} - nim {o.get('nim', '-')} "
+            f"- {_ringkas_items(o)} "
+            f"- {o.get('status_pesanan', '-')} - Rp{o.get('total_harga', 0):,}"
         )
 
 
@@ -59,7 +67,7 @@ def buat_order(actor: dict) -> None:
     items = []
     id_tenant = None
     while True:
-        show_menus()
+        tui.daftar_menu(service.menu_per_tenant())
         fields = [("menu_id", "Menu ID", "teks"), ("qty", "Qty", "teks")]
         data = tui.form(fields, lambda isi: service.periksa_pesanan(isi, actor))
         if data is None:
@@ -85,7 +93,7 @@ def buat_order(actor: dict) -> None:
         return
     tui.ok(
         f"Pesanan {record['nomor_pesanan']} dibuat untuk tenant "
-        f"{record['id_tenant']} · total Rp{record['total_harga']:,}"
+        f"{record['id_tenant']} - total Rp{record['total_harga']:,}"
     )
 
 
@@ -124,14 +132,15 @@ def run(actor: dict | None = None) -> None:
     butuh_login(actor)
     tui.banner(JUDUL, "Buat dan pantau pesanan")
     tenant = actor["role"] == "tenant"
-    aksi = AKSI_TENANT if tenant else AKSI_MAHASISWA
     try:
         while True:
-            pilih = tui.pilih("Pilih aksi:", aksi)
+            orders = service.list_orders(actor)
+            bisa_aksi = any(o.get("status_pesanan") == "disiapkan" for o in orders)
+            pilih = tui.pilih("Pesanan - pilih aksi:", _aksi(tenant, bisa_aksi))
             if pilih is None or pilih == "Kembali":
                 return
             if pilih == "Lihat menu":
-                show_menus()
+                tui.daftar_menu(service.menu_per_tenant())
             elif pilih == "Pesan makanan":
                 buat_order(actor)
             elif pilih == "Pesanan saya" or pilih == "Pesanan masuk":

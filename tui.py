@@ -55,8 +55,30 @@ def info(pesan: str) -> None:
 
 # Tampilkan menu pilihan dengan panah
 def pilih(prompt: str, choices, **kwargs):
-    return questionary.select(prompt, choices=choices, style=STYLE,
+    return questionary.select(f"{prompt}", choices=choices, style=STYLE,
                               qmark=">", **kwargs).ask()
+
+
+# Bangun satu opsi menu: label jadi nilai (bisa diganti), beri petunjuk dan status
+def opsi(label: str, petunjuk: str = "", aktif: bool = True,
+         alasan: str = "belum tersedia", value=None):
+    teks = f"{label} - {petunjuk}" if petunjuk else label
+    return questionary.Choice(teks, value=label if value is None else value,
+                              disabled=None if aktif else alasan)
+
+
+# Tampilkan daftar menu yang sudah dikelompokkan per tenant
+def daftar_menu(grup: list[dict]) -> None:
+    judul("Daftar Menu per Tenant")
+    if not grup:
+        info("Belum ada menu.")
+        return
+    for g in grup:
+        info(f"{g['nama_toko']} ({g['id_tenant']})")
+        for m in g["menu"]:
+            stok = int(m.get("stok", 0))
+            status = f"stok {stok}" if stok > 0 else "habis"
+            info(f"  [{m['id']}] {m['nama']} - Rp{m['harga']:,} - {status}")
 
 
 # Minta input teks dari pengguna
