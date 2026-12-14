@@ -108,13 +108,6 @@ class UserService:
         role_enum = self._parse_role(role)
         return [user.to_public() for user in self.repo.list_all(role_enum)]
 
-    # Ambil data tenant yang boleh dilihat siapa saja
-    def list_tenants_publik(self) -> list[dict]:
-        return [
-            {"id": user.id, **user.profile}
-            for user in self.repo.list_all(Role.TENANT)
-        ]
-
     # Ambil satu user berdasarkan ID
     def get_user(self, user_id: str, actor: dict | None = None) -> dict:
         user_id = user_id.strip()

@@ -54,67 +54,15 @@ class _UserInput(BaseModel):
 
 class MahasiswaInput(_UserInput):
     nim: str = Field(pattern=r"^\d{7}$")
-    nama_lengkap: str
-    nomor_telepon: str
-
-    # Pastikan nama lengkap terisi
-    @field_validator("nama_lengkap")
-    @classmethod
-    def validasi_nama(cls, value: str) -> str:
-        if not value:
-            raise ValueError("Nama lengkap wajib diisi")
-        return value
-
-    # Validasi nomor telepon
-    @field_validator("nomor_telepon")
-    @classmethod
-    def validasi_telepon(cls, value: str) -> str:
-        if not value:
-            raise ValueError("Nomor telepon wajib diisi")
-        if not PHONE_RE.match(value):
-            raise ValueError("Nomor telepon tidak valid (contoh: 081234567890)")
-        return value
+    nama_lengkap: str = Field(min_length=1)
+    nomor_telepon: str = Field(min_length=1, pattern=PHONE_RE.pattern)
 
 
 class TenantInput(_UserInput):
-    nama_toko: str
-    nama_pemilik: str
-    nomor_kontak: str
-    deskripsi_toko: str
-
-    # Pastikan nama toko terisi
-    @field_validator("nama_toko")
-    @classmethod
-    def validasi_nama_toko(cls, value: str) -> str:
-        if not value:
-            raise ValueError("Nama toko/kantin wajib diisi")
-        return value
-
-    # Pastikan nama pemilik terisi
-    @field_validator("nama_pemilik")
-    @classmethod
-    def validasi_nama_pemilik(cls, value: str) -> str:
-        if not value:
-            raise ValueError("Nama pemilik wajib diisi")
-        return value
-
-    # Validasi nomor kontak
-    @field_validator("nomor_kontak")
-    @classmethod
-    def validasi_kontak(cls, value: str) -> str:
-        if not value:
-            raise ValueError("Nomor kontak wajib diisi")
-        if not PHONE_RE.match(value):
-            raise ValueError("Nomor kontak tidak valid (contoh: 081234567890)")
-        return value
-
-    # Pastikan deskripsi toko terisi
-    @field_validator("deskripsi_toko")
-    @classmethod
-    def validasi_deskripsi(cls, value: str) -> str:
-        if not value:
-            raise ValueError("Deskripsi toko wajib diisi")
-        return value
+    nama_toko: str = Field(min_length=1)
+    nama_pemilik: str = Field(min_length=1)
+    nomor_kontak: str = Field(min_length=1, pattern=PHONE_RE.pattern)
+    deskripsi_toko: str = Field(min_length=1)
 
 
 ROLE_FIELDS: dict[Role, tuple[str, ...]] = {
@@ -146,22 +94,17 @@ LABELS: dict[Role, dict[str, str]] = {
 
 # Ubah error Pydantic menjadi pesan ramah
 def format_errors(exc: PydanticValidationError, role: Role) -> dict[str, str]:
-    """Ubah error Pydantic menjadi pesan yang ramah untuk CLI."""
     labels = LABELS[role]
     errors: dict[str, str] = {}
     for error in exc.errors():
         field = str(error["loc"][-1]) if error["loc"] else "data"
         label = labels.get(field, field)
-        message = error["msg"]
-        if error["type"] == "missing":
-            message = f"{label} wajib diisi"
-        elif error["type"] == "string_too_short":
-            message = f"{label} wajib diisi"
+        if error["type"] in ("missing", "string_too_short"):
+            errors[field] = f"{label} wajib diisi"
         elif error["type"] == "string_pattern_mismatch":
-            message = f"Format {label} tidak valid"
+            errors[field] = f"Format {label} tidak valid"
         elif error["type"] == "value_error" and field == "email":
-            message = "Format email tidak valid"
-        elif message.startswith("Value error, "):
-            message = message.removeprefix("Value error, ")
-        errors[field] = message
+            errors[field] = "Format email tidak valid"
+        else:
+            errors[field] = error["msg"]
     return errors
