@@ -6,6 +6,4 @@ venv/
 !*.env.example
 data/*
 arch*.md
-!data/
-!data/*.json
 .vscode/
