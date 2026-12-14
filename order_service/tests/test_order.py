@@ -113,3 +113,50 @@ def test_periksa_pesanan_tanpa_menyimpan(svc):
     assert "qty" in errors
     assert svc.periksa_pesanan({"menu_id": 1, "qty": 6}, MHS, MENUS, TENANTS, MHS_LIST)
     assert svc.list_orders(MHS) == []
+
+
+def test_ubah_status_mengikuti_alur(svc):
+    rec = svc.create_order({"items": [{"menu_id": 1, "qty": 1}]}, MHS)
+    nomor = rec["nomor_pesanan"]
+
+    # Tidak boleh melompat status
+    with pytest.raises(ValueError):
+        svc.ubah_status(nomor, "siap diambil", TENANT)
+
+    assert svc.terima_pesanan(nomor, TENANT)["status_pesanan"] == "dimasak"
+    assert svc.ubah_status(nomor, "siap diambil", TENANT)["status_pesanan"] == "siap diambil"
+    assert svc.ubah_status(nomor, "selesai", TENANT)["status_pesanan"] == "selesai"
+    assert svc.bisa_ubah({"status_pesanan": "selesai"}) is False
+
+    # Status akhir tidak bisa diubah lagi
+    with pytest.raises(ValueError):
+        svc.ubah_status(nomor, "ditolak", TENANT)
+
+
+def test_selesai_tidak_kembalikan_stok(svc, monkeypatch):
+    kembali = []
+    monkeypatch.setattr(svc, "_kembalikan_stok", lambda items: kembali.append(items))
+
+    rec = svc.create_order({"items": [{"menu_id": 1, "qty": 1}]}, MHS)
+    nomor = rec["nomor_pesanan"]
+    svc.ubah_status(nomor, "dimasak", TENANT)
+    svc.ubah_status(nomor, "siap diambil", TENANT)
+    svc.ubah_status(nomor, "selesai", TENANT)
+    assert kembali == []
+
+
+def test_status_berikutnya(svc):
+    rec = svc.create_order({"items": [{"menu_id": 1, "qty": 1}]}, MHS)
+    nomor = rec["nomor_pesanan"]
+
+    assert svc.status_berikutnya(nomor, TENANT) == ["dimasak", "ditolak"]
+    svc.ubah_status(nomor, "dimasak", TENANT)
+    assert svc.status_berikutnya(nomor, TENANT) == ["siap diambil", "ditolak"]
+    svc.ubah_status(nomor, "siap diambil", TENANT)
+    svc.ubah_status(nomor, "selesai", TENANT)
+    assert svc.status_berikutnya(nomor, TENANT) == []
+
+    with pytest.raises(PermissionError):
+        svc.status_berikutnya(nomor, {"id": "T02", "role": "tenant", "token": "tenant"})
+    with pytest.raises(ValueError):
+        svc.status_berikutnya("XXX-99", TENANT)

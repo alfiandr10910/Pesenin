@@ -8,20 +8,6 @@ JUDUL = "Profil Saya"
 KATEGORI = "Profil & Akun"
 PERAN = ("mahasiswa", "tenant")
 
-FORM_MAHASISWA = [
-    ("nim", "NIM"),
-    ("nama_lengkap", "Nama lengkap"),
-    ("nomor_telepon", "Nomor telepon"),
-    ("email", "Email"),
-]
-FORM_TENANT = [
-    ("nama_toko", "Nama toko/kantin"),
-    ("nama_pemilik", "Nama pemilik"),
-    ("nomor_kontak", "Nomor kontak"),
-    ("deskripsi_toko", "Deskripsi toko"),
-    ("email", "Email"),
-]
-
 
 # Tampilkan detail satu user
 def tampilkan_user(user: dict) -> None:

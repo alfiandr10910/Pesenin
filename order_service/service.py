@@ -6,6 +6,30 @@ from . import repository
 
 STATUS_VALID = ("disiapkan", "dimasak", "siap diambil", "ditolak", "selesai")
 
+# Alur status yang diizinkan (state machine); di luar ini dianggap status akhir
+TRANSISI = {
+    "disiapkan": ("dimasak", "ditolak"),
+    "dimasak": ("siap diambil", "ditolak"),
+    "siap diambil": ("selesai", "ditolak"),
+}
+
+
+# Apakah pesanan masih bisa diubah statusnya
+def bisa_ubah(order: dict) -> bool:
+    return order.get("status_pesanan") in TRANSISI
+
+
+# Status yang boleh dituju dari status pesanan saat ini
+def status_berikutnya(nomor: str, actor: dict | None = None) -> list[str]:
+    butuh_role(actor, "tenant")
+    nomor = str(nomor).strip()
+    for order in repository.load_orders():
+        if nomor in (order.get("nomor_pesanan"), order.get("id_pesanan")):
+            if order.get("id_tenant") != actor["id"]:
+                raise PermissionError("Pesanan ini bukan milik tenant Anda")
+            return list(TRANSISI.get(order.get("status_pesanan"), ()))
+    raise ValueError("Pesanan tidak ditemukan")
+
 
 # Ambil service user untuk validasi tenant dan mahasiswa
 def _users():
@@ -208,7 +232,7 @@ def create_order(data: dict, actor: dict | None = None, menus=None,
     return record
 
 
-# Ubah status pesanan milik tenant yang login
+# Ubah status pesanan milik tenant yang login mengikuti alur TRANSISI
 def ubah_status(nomor: str, status: str, actor: dict | None = None) -> dict:
     butuh_role(actor, "tenant")
     nomor = str(nomor).strip()
@@ -222,16 +246,9 @@ def ubah_status(nomor: str, status: str, actor: dict | None = None) -> dict:
             lama = order.get("status_pesanan")
             if lama == status:
                 return order
-            if lama in ("ditolak", "selesai"):
-                raise ValueError(f"Tidak bisa mengubah status dari {lama}")
-            if lama == "disiapkan":
-                order["status_pesanan"] = status
-                if status in ("ditolak", "selesai"):
-                    _kembalikan_stok(order.get("items", []))
-                    order["stok_dikembalikan"] = True
-                repository.save_orders(orders)
-                return order
-            if status in ("ditolak", "selesai"):
+            if status not in TRANSISI.get(lama, ()):
+                raise ValueError(f"Tidak bisa mengubah status dari {lama} ke {status}")
+            if status == "ditolak" and not order.get("stok_dikembalikan"):
                 _kembalikan_stok(order.get("items", []))
                 order["stok_dikembalikan"] = True
             order["status_pesanan"] = status
