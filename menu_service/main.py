@@ -1,4 +1,4 @@
-from services import menu_service
+from menu_service import service as menu_service
 from user_service.service import UserService
 from user_service.repository import UserRepository
 
