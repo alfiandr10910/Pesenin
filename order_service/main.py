@@ -6,27 +6,21 @@ JUDUL = "Pesanan"
 KATEGORI = "Pesanan"
 PERAN = ("mahasiswa", "tenant")
 
-STATUS = ["disiapkan", "dimasak", "siap diambil", "ditolak", "selesai"]
 
-
-# Susun pilihan aksi pesanan; aksi ubah status butuh pesanan berstatus disiapkan
-def _aksi(tenant: bool, bisa_aksi: bool):
+# Susun pilihan aksi pesanan; aksi status aktif selama pesanan masih bisa diubah
+def _aksi(tenant: bool, ada_proses: bool, ada_disiapkan: bool):
     if tenant:
         return [
             tui.opsi("Pesanan masuk", "daftar pesanan untukmu"),
-            tui.opsi("Ubah status", "ubah status pesanan", aktif=bisa_aksi,
-                     alasan="tidak ada pesanan disiapkan"),
-            tui.opsi("Terima pesanan", "tandai sedang dimasak", aktif=bisa_aksi,
-                     alasan="tidak ada pesanan disiapkan"),
-            tui.opsi("Tolak pesanan", "tolak pesanan masuk", aktif=bisa_aksi,
-                     alasan="tidak ada pesanan disiapkan"),
+            tui.opsi("Ubah status", "ubah status pesanan", aktif=ada_proses,
+                     alasan="tidak ada pesanan berjalan"),
             tui.opsi("Kembali"),
         ]
     return [
         tui.opsi("Lihat menu", "daftar menu per tenant"),
         tui.opsi("Pesan makanan", "buat pesanan baru"),
         tui.opsi("Pesanan saya", "status pesananmu"),
-        tui.opsi("Batalkan pesanan", "batalkan pesanan disiapkan", aktif=bisa_aksi,
+        tui.opsi("Batalkan pesanan", "batalkan pesanan disiapkan", aktif=ada_disiapkan,
                  alasan="tidak ada pesanan disiapkan"),
         tui.opsi("Kembali"),
     ]
@@ -97,15 +91,22 @@ def buat_order(actor: dict) -> None:
     )
 
 
-# Ubah status pesanan milik tenant
-def ubah_status(actor: dict, status: str | None = None) -> None:
+# Ubah status pesanan milik tenant; tampilkan hanya status tujuan yang valid
+def ubah_status(actor: dict) -> None:
     nomor = _tanya_teks("Nomor pesanan:")
     if nomor is None:
         return
+    try:
+        pilihan = service.status_berikutnya(nomor, actor)
+    except (ValueError, PermissionError) as exc:
+        tui.gagal(str(exc))
+        return
+    if not pilihan:
+        tui.info("Status pesanan ini sudah final, tidak bisa diubah lagi.")
+        return
+    status = tui.pilih("Status baru:", pilihan)
     if status is None:
-        status = tui.pilih("Status baru:", STATUS)
-        if status is None:
-            return
+        return
     try:
         order = service.ubah_status(nomor, status, actor)
     except (ValueError, PermissionError) as exc:
@@ -135,8 +136,9 @@ def run(actor: dict | None = None) -> None:
     try:
         while True:
             orders = service.list_orders(actor)
-            bisa_aksi = any(o.get("status_pesanan") == "disiapkan" for o in orders)
-            pilih = tui.pilih("Pesanan - pilih aksi:", _aksi(tenant, bisa_aksi))
+            ada_proses = any(service.bisa_ubah(o) for o in orders)
+            ada_disiapkan = any(o.get("status_pesanan") == "disiapkan" for o in orders)
+            pilih = tui.pilih("Pesanan - pilih aksi:", _aksi(tenant, ada_proses, ada_disiapkan))
             if pilih is None or pilih == "Kembali":
                 return
             if pilih == "Lihat menu":
@@ -149,10 +151,6 @@ def run(actor: dict | None = None) -> None:
                 batalkan_order(actor)
             elif pilih == "Ubah status":
                 ubah_status(actor)
-            elif pilih == "Terima pesanan":
-                ubah_status(actor, "dimasak")
-            elif pilih == "Tolak pesanan":
-                ubah_status(actor, "ditolak")
     except (KeyboardInterrupt, EOFError):
         pass
 

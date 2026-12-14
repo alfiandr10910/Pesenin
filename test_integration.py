@@ -59,8 +59,11 @@ def test_alur_pesan_rating_ulasan(tmp_path, monkeypatch):
     assert order["nomor_pesanan"] == "KBA-01"
     assert baca_menu()[0]["stok"] == 3
 
-    # Tenant selesaikan pesanan, mahasiswa beri rating dan ulasan
-    ubah_status(order["nomor_pesanan"], "selesai", masuk(tenant_user))
+    # Tenant selesaikan pesanan mengikuti alur, lalu mahasiswa beri rating dan ulasan
+    tenant = masuk(tenant_user)
+    ubah_status(order["nomor_pesanan"], "dimasak", tenant)
+    ubah_status(order["nomor_pesanan"], "siap diambil", tenant)
+    ubah_status(order["nomor_pesanan"], "selesai", tenant)
 
     mhs = masuk(mhs_user)
     rating = berikan_rating({"id_pesanan": order["id_pesanan"],
