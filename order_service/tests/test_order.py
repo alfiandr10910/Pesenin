@@ -1,4 +1,4 @@
-# Uji pembuatan, penyimpanan, stok, dan akses pesanan
+# Uji pembuatan, penyimpanan, dan akses pesanan (unit)
 import pytest
 
 MHS = {"id": "U01", "role": "mahasiswa", "profile": {"nim": "123"},
@@ -7,17 +7,17 @@ TENANT = {"id": "KBA", "role": "tenant", "profile": {"nama_toko": "Kantin Bu Ani
           "token": "tenant"}
 
 MENUS = [
-    {"id": 1, "nama": "Nasi", "harga": 10000, "stok": 5, "tersedia": True, "id_tenant": "KBA"},
-    {"id": 2, "nama": "Es Teh", "harga": 3000, "stok": 2, "tersedia": True, "id_tenant": "KBA"},
-    {"id": 3, "nama": "Bakso", "harga": 12000, "stok": 1, "tersedia": True, "id_tenant": "WAR"},
-    {"id": 4, "nama": "Habis", "harga": 5000, "stok": 0, "tersedia": False, "id_tenant": "KBA"},
+    {"id": 1, "nama": "Nasi", "harga": 10000, "stok": 5, "id_tenant": "KBA"},
+    {"id": 2, "nama": "Es Teh", "harga": 3000, "stok": 2, "id_tenant": "KBA"},
+    {"id": 3, "nama": "Bakso", "harga": 12000, "stok": 1, "id_tenant": "WAR"},
+    {"id": 4, "nama": "Habis", "harga": 5000, "stok": 0, "id_tenant": "KBA"},
 ]
 TENANTS = [{"id": "KBA"}, {"id": "WAR"}]
 MHS_LIST = [{"nim": "123"}]
 
 
 @pytest.fixture
-def svc(monkeypatch):
+def svc(repo_pesanan, monkeypatch):
     # Referensi tetap; pengurangan stok diuji terpisah di menu_service
     import order_service.service as service
     monkeypatch.setattr(service, "_referensi", lambda: (MENUS, TENANTS, MHS_LIST))
@@ -31,26 +31,6 @@ def test_queue_id_per_tenant():
     assert repo.next_queue_id([{"nomor_pesanan": "KBA-01"},
                                {"nomor_pesanan": "KBA-02"}], "KBA") == "KBA-03"
     assert repo.next_queue_id([{"nomor_pesanan": "KBA-01"}], "WAR") == "WAR-01"
-
-
-def test_kurangi_dan_tambah_stok():
-    import menu_service.service as msvc
-    msvc.simpan_menu([dict(m) for m in MENUS])
-
-    msvc.kurangi_stok([{"menu_id": 1, "qty": 2}, {"menu_id": 2, "qty": 1}])
-    stok = {m["id"]: m["stok"] for m in msvc.baca_menu()}
-    assert stok[1] == 3 and stok[2] == 1
-
-    with pytest.raises(ValueError):
-        msvc.kurangi_stok([{"menu_id": 1, "qty": 99}])
-    with pytest.raises(ValueError):
-        msvc.kurangi_stok([{"menu_id": 4, "qty": 1}])
-    with pytest.raises(ValueError):
-        msvc.kurangi_stok([{"menu_id": 1, "qty": 2}, {"menu_id": 1, "qty": 2}])
-
-    msvc.tambah_stok([{"menu_id": 1, "qty": 2}, {"menu_id": 2, "qty": 1}])
-    stok = {m["id"]: m["stok"] for m in msvc.baca_menu()}
-    assert stok[1] == 5 and stok[2] == 2
 
 
 def test_create_order_beberapa_menu_satu_tenant(svc, monkeypatch):

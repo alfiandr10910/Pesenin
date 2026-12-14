@@ -1,4 +1,4 @@
-# Setup bersama semua pengujian service
+# Fixture bersama untuk pengujian unit service
 import pytest
 
 
@@ -8,22 +8,50 @@ class _AuthPalsu:
         return {"sub": token, "role": token}
 
 
-# Tiap test dapat token palsu dan penyimpanan di folder sementara
 @pytest.fixture(autouse=True)
-def _lingkungan_bersih(tmp_path, monkeypatch):
+def auth_palsu(monkeypatch):
     import akses
-    import cart_service.repository as crepo
-    import menu_service.service as msvc
-    import order_service.repository as orepo
-    import rating_service.repository as rrepo
-    import ulasan_service.repository as urepo
-
     monkeypatch.setattr(akses, "_auth", lambda: _AuthPalsu())
 
-    data = tmp_path / "data"
-    data.mkdir(exist_ok=True)
-    monkeypatch.setattr(crepo, "KERANJANG_FILE", str(data / "keranjang.json"))
-    monkeypatch.setattr(orepo, "ORDERS_FILE", str(data / "orders_data.json"))
-    monkeypatch.setattr(rrepo, "RATING_FILE", str(data / "rating.json"))
-    monkeypatch.setattr(urepo, "ULASAN_FILE", str(data / "ulasan.json"))
-    monkeypatch.setattr(msvc, "DATA_FILE", str(data / "menus.json"))
+
+class _Store:
+    # Penyimpanan in-memory pengganti file JSON
+    def __init__(self, data=None):
+        self.data = data if data is not None else []
+
+
+def _pasang(monkeypatch, module, load_name, save_name):
+    store = _Store()
+    monkeypatch.setattr(module, load_name, lambda: store.data)
+    monkeypatch.setattr(module, save_name, lambda data: setattr(store, "data", data))
+    return store
+
+
+@pytest.fixture
+def repo_menu(monkeypatch):
+    import menu_service.service as msvc
+    return _pasang(monkeypatch, msvc, "baca_menu", "simpan_menu")
+
+
+@pytest.fixture
+def repo_pesanan(monkeypatch):
+    import order_service.repository as orepo
+    return _pasang(monkeypatch, orepo, "load_orders", "save_orders")
+
+
+@pytest.fixture
+def repo_keranjang(monkeypatch):
+    import cart_service.repository as crepo
+    return _pasang(monkeypatch, crepo, "load_keranjang", "save_keranjang")
+
+
+@pytest.fixture
+def repo_rating(monkeypatch):
+    import rating_service.repository as rrepo
+    return _pasang(monkeypatch, rrepo, "load_rating", "save_rating")
+
+
+@pytest.fixture
+def repo_ulasan(monkeypatch):
+    import ulasan_service.repository as urepo
+    return _pasang(monkeypatch, urepo, "load_ulasan", "save_ulasan")

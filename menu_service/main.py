@@ -51,7 +51,7 @@ def tampilkan(menus: list[dict]) -> None:
         tui.info("Belum ada menu.")
         return
     for m in menus:
-        status = "Tersedia" if m.get("tersedia") else "Habis"
+        status = "Tersedia" if int(m.get("stok", 0)) > 0 else "Habis"
         tui.info(f"[{m['id']}] {m['nama']} - Rp{m['harga']:,} - {status}")
 
 
@@ -64,7 +64,7 @@ def tampilkan_detail(menu: dict) -> None:
     tui.info(f"Harga     : Rp{menu['harga']:,}")
     tui.info(f"Stok      : {menu['stok']}")
     tui.info(f"Deskripsi : {menu['deskripsi']}")
-    tui.info(f"Status    : {'Tersedia' if menu['tersedia'] else 'Habis'}")
+    tui.info(f"Status    : {'Tersedia' if int(menu.get('stok', 0)) > 0 else 'Habis'}")
     r = ringkasan_rating(menu["id"])
     if r["total"]:
         c = r["count"]

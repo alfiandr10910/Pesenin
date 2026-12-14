@@ -98,7 +98,6 @@ def _validasi(data: dict, lama: dict | None = None) -> dict:
         "deskripsi": deskripsi,
         "harga": harga,
         "stok": stok,
-        "tersedia": bool(isi.get("tersedia", stok > 0)) and stok > 0,
     }
 
 
@@ -159,14 +158,13 @@ def kurangi_stok(items: list[dict]) -> None:
         if menu is None:
             raise ValueError(f"Menu {menu_id} tidak ditemukan")
         stok = int(menu.get("stok", 0))
-        if not menu.get("tersedia", stok > 0) or stok <= 0:
+        if stok <= 0:
             raise ValueError(f"{menu['nama']} tidak tersedia (stok kosong)")
         if qty > stok:
             raise ValueError(f"Stok {menu['nama']} kurang (sisa {stok})")
     for menu_id, qty in perlu.items():
         menu = by_id[menu_id]
         menu["stok"] = int(menu.get("stok", 0)) - qty
-        menu["tersedia"] = menu["stok"] > 0
     simpan_menu(menus)
 
 
@@ -183,7 +181,6 @@ def tambah_stok(items: list[dict]) -> None:
         if menu is None:
             continue
         menu["stok"] = int(menu.get("stok", 0)) + qty
-        menu["tersedia"] = menu["stok"] > 0
     simpan_menu(menus)
 
 

@@ -98,7 +98,7 @@ def _validasi_item(item: dict, menus, errors: dict, prefix: str = ""):
         errors[prefix + "menu_id"] = "Menu tidak ditemukan"
     elif menu is not None and qty is not None:
         stok = int(menu.get("stok", 0))
-        if not menu.get("tersedia", stok > 0) or stok <= 0:
+        if stok <= 0:
             errors[prefix + "menu_id"] = f"{menu.get('nama', 'Menu')} tidak tersedia (stok kosong)"
         elif qty > stok:
             errors[prefix + "qty"] = f"Stok {menu.get('nama', 'menu')} kurang (sisa {stok})"

@@ -77,7 +77,7 @@ def daftar_menu(grup: list[dict]) -> None:
         info(f"{g['nama_toko']} ({g['id_tenant']})")
         for m in g["menu"]:
             stok = int(m.get("stok", 0))
-            status = f"stok {stok}" if m.get("tersedia", stok > 0) and stok > 0 else "habis"
+            status = f"stok {stok}" if stok > 0 else "habis"
             info(f"  [{m['id']}] {m['nama']} - Rp{m['harga']:,} - {status}")
 
 

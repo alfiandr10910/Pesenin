@@ -1,4 +1,4 @@
-# Uji ulasan: buat, persistensi, syarat harus pernah order dari tenant
+# Uji ulasan: buat, persistensi, syarat harus pernah order (unit)
 import pytest
 
 import order_service.service as osvc
@@ -6,24 +6,15 @@ import ulasan_service.repository as urepo
 from ulasan_service.service import buat_ulasan, daftar_ulasan
 
 MHS = {"id": "U01", "role": "mahasiswa", "profile": {"nim": "123"}, "token": "mahasiswa"}
-MENUS = [{"id": 1, "id_tenant": "KBA", "nama": "Nasi", "harga": 10000,
-          "stok": 5, "tersedia": True}]
-TENANTS = [{"id": "KBA"}]
-MHS_LIST = [{"nim": "123"}]
 
 
-@pytest.fixture(autouse=True)
-def _stok(monkeypatch):
-    monkeypatch.setattr(osvc, "_kurangi_stok", lambda items: None)
+@pytest.fixture
+def pernah_order(monkeypatch):
+    monkeypatch.setattr(osvc, "list_orders",
+                        lambda actor: [{"id_tenant": "KBA", "nim": "123"}])
 
 
-def _order() -> dict:
-    return osvc.create_order({"items": [{"menu_id": 1, "qty": 1}]},
-                             MHS, MENUS, TENANTS, MHS_LIST)
-
-
-def test_buat_ulasan_sukses():
-    _order()
+def test_buat_ulasan_sukses(pernah_order, repo_ulasan):
     result = buat_ulasan(
         {"id_tenant": "KBA", "komentar": "Makanan enak dan harganya terjangkau!"}, MHS)
     assert result["id_tenant"] == "KBA"
@@ -32,7 +23,8 @@ def test_buat_ulasan_sukses():
     assert len(urepo.load_ulasan()) == 1
 
 
-def test_buat_ulasan_tidak_pernah_order():
+def test_buat_ulasan_tidak_pernah_order(monkeypatch, repo_ulasan):
+    monkeypatch.setattr(osvc, "list_orders", lambda actor: [])
     with pytest.raises(ValueError, match="pernah order"):
         buat_ulasan({"id_tenant": "KBA", "komentar": "Enak!"}, MHS)
 
@@ -42,13 +34,11 @@ def test_buat_ulasan_tidak_pernah_order():
     ({"id_tenant": "KBA", "komentar": ""}, "Komentar ulasan wajib diisi"),
 ])
 def test_buat_ulasan_validasi(data, pesan):
-    _order()
     with pytest.raises(ValueError, match=pesan):
         buat_ulasan(data, MHS)
 
 
-def test_dua_ulasan_tersimpan():
-    _order()
+def test_dua_ulasan_tersimpan(pernah_order, repo_ulasan):
     buat_ulasan({"id_tenant": "KBA", "komentar": "Enak!"}, MHS)
     buat_ulasan({"id_tenant": "KBA", "komentar": "Sangat menyenangkan!"}, MHS)
 
@@ -58,7 +48,7 @@ def test_dua_ulasan_tersimpan():
     assert "Sangat menyenangkan!" in komentar
 
 
-def test_daftar_ulasan_per_tenant():
+def test_daftar_ulasan_per_tenant(repo_ulasan):
     urepo.save_ulasan([
         {"id_ulasan": "u1", "id_tenant": "KBA", "nim": "123", "komentar": "Enak"},
         {"id_ulasan": "u2", "id_tenant": "WPB", "nim": "123", "komentar": "Biasa"},
