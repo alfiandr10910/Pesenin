@@ -7,4 +7,3 @@ venv/
 data/*
 arch*.md
 .vscode/
-test_report.csv
