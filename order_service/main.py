@@ -1,3 +1,4 @@
+from invoice_service import service as invoice_service
 import tui
 from akses import butuh_login
 from . import service
@@ -89,6 +90,12 @@ def buat_order(actor: dict) -> None:
         f"Pesanan {record['nomor_pesanan']} dibuat untuk tenant "
         f"{record['id_tenant']} - total Rp{record['total_harga']:,}"
     )
+    
+    try:
+        lokasi_invoice = invoice_service.generate_invoice(record, actor)
+        tui.ok(f"Invoice berhasil dibuat: {lokasi_invoice}")
+    except (ValueError, PermissionError, OSError) as exc:
+        tui.gagal(f"Pesanan berhasil, tetapi invoice gagal dibuat: {exc}")
 
 
 # Ubah status pesanan milik tenant; tampilkan hanya status tujuan yang valid

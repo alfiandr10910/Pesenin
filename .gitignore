@@ -7,3 +7,4 @@ venv/
 data/*
 arch*.md
 .vscode/
+invoice_service/invoices/*.txt
